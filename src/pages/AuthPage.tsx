@@ -6,6 +6,7 @@ import { VoiceInput } from '../components/VoiceInput';
 import MicControlsBar from '../components/MicControlsBar';
 import { useSpeechInput } from '../voice/useSpeechInput';
 import { UI_TEXT } from '../i18n/translations';
+import VaaniLogo from '../components/VaaniLogo';
 
 declare global {
   interface Window {
@@ -174,9 +175,7 @@ export default function AuthPage() {
       <div className="mx-auto w-full max-w-md">
         <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
           <Link to="/" className="flex items-center gap-2">
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-blue-600 text-white shadow">
-              <Mic className="h-4 w-4" />
-            </div>
+            <VaaniLogo size={36} />
             <span className="text-xl font-extrabold text-slate-900">Vaani Flow</span>
           </Link>
           <MicControlsBar />

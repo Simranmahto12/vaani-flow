@@ -3,6 +3,7 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { Mic, Settings, LogOut, Cpu, Menu, X } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import MicControlsBar from './MicControlsBar';
+import VaaniLogo from './VaaniLogo';
 import { UI_TEXT } from '../i18n/translations';
 
 export default function Navbar({
@@ -42,9 +43,7 @@ export default function Navbar({
       <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-3 sm:px-6">
         <div className="flex items-center gap-3">
           <Link to="/dashboard" className="flex items-center gap-2">
-            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-blue-600 text-white">
-              <Mic className="h-4 w-4" />
-            </div>
+            <VaaniLogo size={32} />
             <span className="text-lg font-extrabold text-slate-900">Vaani Flow</span>
           </Link>
 

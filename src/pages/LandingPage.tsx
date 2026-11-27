@@ -16,6 +16,7 @@ import {
 import { useAuth } from '../context/AuthContext';
 import { UI_TEXT } from '../i18n/translations';
 import MicControlsBar from '../components/MicControlsBar';
+import VaaniLogo from '../components/VaaniLogo';
 
 export default function LandingPage() {
   const { uiLang } = useAuth();
@@ -26,9 +27,7 @@ export default function LandingPage() {
       <header className="sticky top-0 z-30 border-b border-slate-200/80 bg-white/90 backdrop-blur">
         <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-3.5 sm:px-6">
           <Link to="/" className="flex items-center gap-2.5">
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-blue-600 text-white shadow-sm">
-              <Mic className="h-5 w-5" />
-            </div>
+            <VaaniLogo size={36} />
             <span className="text-xl font-extrabold tracking-tight text-slate-900">Vaani Flow</span>
           </Link>
 
