@@ -1,0 +1,38 @@
+{
+  "name": "vaani-flow",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Vaani Flow — Adaptive, multilingual, voice-first business management platform for Indian shopkeepers, wholesalers and field workers.",
+  "scripts": {
+    "dev": "node scripts/dev.mjs",
+    "dev:server": "npx tsx watch server/index.ts",
+    "dev:client": "npx vite --port 5173",
+    "build": "npx tsc --noEmit && npx vite build",
+    "start": "NODE_ENV=production npx tsx server/index.ts",
+    "test": "npx tsx --test tests/*.test.ts"
+  },
+  "dependencies": {
+    "express": "^4.22.3",
+    "lucide-react": "^0.378.0",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "react-router-dom": "^7.18.6",
+    "recharts": "^2.15.4"
+  },
+  "devDependencies": {
+    "@types/express": "^4.17.3",
+    "@types/react": "^18.3.31",
+    "@types/react-dom": "^18.3.7",
+    "@vitejs/plugin-react": "^4.7.0",
+    "autoprefixer": "^10.7.0",
+    "postcss": "^8.5.33",
+    "tailwindcss": "^3.4.19",
+    "tsx": "^4.23.15",
+    "typescript": "^5.9.3",
+    "vite": "^5.4.21"
+  },
+  "browserslist": [
+    "defaults"
+  ]
+}
