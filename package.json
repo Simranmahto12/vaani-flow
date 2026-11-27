@@ -9,6 +9,7 @@
     "dev:server": "npx tsx watch server/index.ts",
     "dev:client": "npx vite --port 5173",
     "build": "npx tsc --noEmit && npx vite build",
+    "build:vercel": "npm run build && npx esbuild server/vercelEntry.ts --bundle --platform=node --format=esm --packages=external --outfile=api/index.mjs",
     "start": "NODE_ENV=production npx tsx server/index.ts",
     "test": "npx tsx --test tests/*.test.ts",
     "train:ollama": "node scripts/trainOllama.mjs"

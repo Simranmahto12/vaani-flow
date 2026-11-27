@@ -1,0 +1,1165 @@
+// server/index.ts
+import express from "express";
+import crypto2 from "node:crypto";
+import path3 from "node:path";
+import fs3 from "node:fs";
+import { fileURLToPath } from "node:url";
+
+// server/db.ts
+import fs from "node:fs";
+import path from "node:path";
+import crypto from "node:crypto";
+var DATA_DIR = path.resolve(process.cwd(), "server", "data");
+var DB_FILE = path.join(DATA_DIR, "db.json");
+function hashPassword(password) {
+  return crypto.createHash("sha256").update(password).digest("hex");
+}
+function todayISO() {
+  return (/* @__PURE__ */ new Date()).toISOString().slice(0, 10);
+}
+function createSeedState() {
+  const demoShopId = "demo-shop-1";
+  const demoFieldId = "demo-field-1";
+  const today = todayISO();
+  const yesterday = new Date(Date.now() - 864e5).toISOString().slice(0, 10);
+  return {
+    users: [
+      {
+        id: demoShopId,
+        name: "Ramesh Sharma",
+        phone: "9876543210",
+        email: "ramesh@vaaniflow.in",
+        passwordHash: hashPassword("demo123"),
+        businessName: "Sharma Kirana & General Store",
+        role: "shopkeeper",
+        staffType: "owner",
+        subCategory: "Kirana / Grocery",
+        modules: ["billing", "calculator", "inventory", "khatabook", "staff_learning"],
+        language: "Hinglish",
+        onboarded: true,
+        createdAt: (/* @__PURE__ */ new Date()).toISOString()
+      },
+      {
+        id: demoFieldId,
+        name: "Vikram Patil",
+        phone: "9820098200",
+        email: "vikram@vaaniflow.in",
+        passwordHash: hashPassword("demo123"),
+        businessName: "Patil AC & Electrical Services",
+        role: "field_worker",
+        staffType: "owner",
+        subCategory: "AC / Appliance Mechanic",
+        modules: ["site_materials", "field_invoice", "calculator", "staff_learning"],
+        language: "Hinglish",
+        onboarded: true,
+        createdAt: (/* @__PURE__ */ new Date()).toISOString()
+      }
+    ],
+    sessions: {},
+    inventory: [
+      {
+        id: "inv-1",
+        userId: demoShopId,
+        name: "Wheat Flour (Atta)",
+        stock: 48,
+        unit: "kg",
+        costPrice: 34,
+        sellPrice: 40,
+        lowStockThreshold: 15,
+        updatedAt: (/* @__PURE__ */ new Date()).toISOString()
+      },
+      {
+        id: "inv-2",
+        userId: demoShopId,
+        name: "Cumin Seeds (Jeera)",
+        stock: 6,
+        unit: "kg",
+        costPrice: 310,
+        sellPrice: 360,
+        lowStockThreshold: 8,
+        updatedAt: (/* @__PURE__ */ new Date()).toISOString()
+      },
+      {
+        id: "inv-3",
+        userId: demoShopId,
+        name: "Cooking Oil (1L)",
+        stock: 28,
+        unit: "pcs",
+        costPrice: 125,
+        sellPrice: 145,
+        lowStockThreshold: 10,
+        updatedAt: (/* @__PURE__ */ new Date()).toISOString()
+      }
+    ],
+    khata: [
+      {
+        id: "kh-1",
+        userId: demoShopId,
+        type: "sale",
+        customerName: "Cash Counter",
+        description: "Morning loose grocery sales",
+        items: [
+          { name: "Wheat Flour (Atta)", qty: 5, unit: "kg", rate: 40, amount: 200, costAmount: 170 },
+          { name: "Cooking Oil (1L)", qty: 2, unit: "pcs", rate: 145, amount: 290, costAmount: 250 }
+        ],
+        totalAmount: 490,
+        profitAmount: 70,
+        date: today,
+        createdAt: (/* @__PURE__ */ new Date()).toISOString()
+      },
+      {
+        id: "kh-2",
+        userId: demoShopId,
+        type: "udhaar",
+        customerName: "Rameshwar Ji",
+        description: "2kg Atta + 250g Jeera (Credit)",
+        items: [
+          { name: "Wheat Flour (Atta)", qty: 2, unit: "kg", rate: 40, amount: 80, costAmount: 68 },
+          { name: "Cumin Seeds (Jeera)", qty: 0.25, unit: "kg", rate: 360, amount: 90, costAmount: 77.5 }
+        ],
+        totalAmount: 170,
+        profitAmount: 24.5,
+        date: today,
+        createdAt: (/* @__PURE__ */ new Date()).toISOString()
+      },
+      {
+        id: "kh-3",
+        userId: demoShopId,
+        type: "sale",
+        customerName: "Meena Devi",
+        description: "Yesterday evening bill",
+        items: [{ name: "Cooking Oil (1L)", qty: 4, unit: "pcs", rate: 145, amount: 580, costAmount: 500 }],
+        totalAmount: 580,
+        profitAmount: 80,
+        date: yesterday,
+        createdAt: new Date(Date.now() - 864e5).toISOString()
+      }
+    ],
+    siteMaterials: [
+      {
+        id: "sm-1",
+        userId: demoFieldId,
+        siteName: "Andheri Site",
+        itemName: "Copper Pipe",
+        qty: 2,
+        unit: "pcs",
+        status: "to_order",
+        dueDate: "Tomorrow",
+        createdAt: (/* @__PURE__ */ new Date()).toISOString()
+      },
+      {
+        id: "sm-2",
+        userId: demoFieldId,
+        siteName: "Andheri Site",
+        itemName: "Capacitor (45 MFD)",
+        qty: 1,
+        unit: "pcs",
+        status: "needed",
+        dueDate: "Tomorrow",
+        createdAt: (/* @__PURE__ */ new Date()).toISOString()
+      }
+    ],
+    invoices: [
+      {
+        id: "fv-1",
+        userId: demoFieldId,
+        invoiceNumber: "VF-1001",
+        customerName: "Mr. Sharma",
+        siteName: "Bandra West Flat 402",
+        summary: "Split AC Gas Refill, Capacitor Replacement & Servicing",
+        items: [
+          { name: "AC Gas Refill (R32)", qty: 1, unit: "job", rate: 1500, amount: 1500 },
+          { name: "Capacitor Replacement", qty: 1, unit: "pcs", rate: 600, amount: 600 }
+        ],
+        laborCharge: 400,
+        totalAmount: 2500,
+        originalTranscript: "Mr Sharma ke ghar AC gas refill 1500, capacitor 600, service charge 400",
+        date: today,
+        createdAt: (/* @__PURE__ */ new Date()).toISOString()
+      }
+    ],
+    sops: [
+      {
+        id: "sop-1",
+        userId: demoShopId,
+        title: "How to Log Rush-Hour Udhaar",
+        category: "Billing & Credit",
+        content: 'Speak item quantities and customer name together (e.g., "2 kilo aata Rameshwar ke udhaar mein daal do"). Always confirm the customer name before saving.',
+        updatedAt: (/* @__PURE__ */ new Date()).toISOString()
+      },
+      {
+        id: "sop-2",
+        userId: demoShopId,
+        title: "Loose Grain Pricing Rule",
+        category: "Pricing",
+        content: "Atta is \u20B940/kg, Jeera is \u20B9360/kg (\u20B990 per 250g). Give \u20B92/kg discount only on orders above 10kg.",
+        updatedAt: (/* @__PURE__ */ new Date()).toISOString()
+      },
+      {
+        id: "sop-3",
+        userId: demoFieldId,
+        title: "AC Gas Refill Safety Checklist",
+        category: "Safety SOP",
+        content: "1. Turn off main MCB before opening outdoor unit. 2. Check copper flare joints for leaks with soap water. 3. Verify pressure gauge before closing valve.",
+        updatedAt: (/* @__PURE__ */ new Date()).toISOString()
+      }
+    ]
+  };
+}
+var memoryState = null;
+var USE_MEMORY_ONLY = process.env.VAANI_IN_MEMORY_DB === "1" || process.env.VERCEL === "1";
+function loadDb() {
+  if (memoryState) return memoryState;
+  if (!USE_MEMORY_ONLY && fs.existsSync(DB_FILE)) {
+    try {
+      const raw = fs.readFileSync(DB_FILE, "utf-8");
+      memoryState = JSON.parse(raw);
+      return memoryState;
+    } catch {
+    }
+  }
+  memoryState = createSeedState();
+  saveDb();
+  return memoryState;
+}
+function saveDb() {
+  if (USE_MEMORY_ONLY || !memoryState) return;
+  fs.mkdirSync(DATA_DIR, { recursive: true });
+  fs.writeFileSync(DB_FILE, JSON.stringify(memoryState, null, 2), "utf-8");
+}
+function sanitizeUser(user) {
+  const { passwordHash: _, ...rest } = user;
+  return rest;
+}
+
+// server/index.ts
+import { execFile } from "node:child_process";
+import { promisify } from "node:util";
+
+// server/catalog.ts
+import fs2 from "node:fs";
+import path2 from "node:path";
+var cachedCatalog = null;
+function getGroceryCatalog() {
+  if (cachedCatalog) return cachedCatalog;
+  const filePath = path2.resolve(process.cwd(), "server", "data", "groceryCatalog.json");
+  if (!fs2.existsSync(filePath)) {
+    cachedCatalog = [];
+    return cachedCatalog;
+  }
+  const raw = fs2.readFileSync(filePath, "utf-8");
+  cachedCatalog = JSON.parse(raw);
+  return cachedCatalog;
+}
+function searchCatalog(query, limit = 15) {
+  const catalog = getGroceryCatalog();
+  const q = query.trim().toLowerCase();
+  if (!q) return catalog.slice(0, limit);
+  const tokens = q.split(/\s+/).filter(Boolean);
+  const scored = [];
+  for (const item of catalog) {
+    const haystack = `${item.name} ${item.brand} ${item.category} ${item.subCategory}`.toLowerCase();
+    let score = 0;
+    for (const tok of tokens) {
+      if (haystack.includes(tok)) score += 1;
+    }
+    if (score > 0) {
+      if (item.name.toLowerCase().includes(q)) score += 2;
+      scored.push({ item, score });
+    }
+  }
+  scored.sort((a, b) => b.score - a.score);
+  return scored.slice(0, limit).map((s) => s.item);
+}
+function findBestCatalogMatch(spokenText) {
+  const cleaned = spokenText.toLowerCase().replace(/\b(\d+|packet|packets|pcs|kg|kilo|gram|g|aur|and|ke|ka|ki|udhaar|mein|daal|do)\b/g, " ").replace(/\s+/g, " ").trim();
+  if (cleaned.length < 2) return null;
+  const matches = searchCatalog(cleaned, 1);
+  return matches.length > 0 ? matches[0] : null;
+}
+
+// server/ollamaAgent.ts
+var OLLAMA_BASE_URL = process.env.OLLAMA_URL || "http://localhost:11434";
+var PREFERRED_MODEL = process.env.OLLAMA_MODEL || "";
+async function getOllamaStatus() {
+  try {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 1500);
+    const res = await fetch(`${OLLAMA_BASE_URL}/api/tags`, { signal: controller.signal });
+    clearTimeout(timer);
+    if (!res.ok) {
+      return { available: false, activeModel: null, models: [], url: OLLAMA_BASE_URL };
+    }
+    const json = await res.json();
+    const models = (json.models ?? []).map((m) => m.name);
+    let activeModel = null;
+    if (PREFERRED_MODEL && models.includes(PREFERRED_MODEL)) {
+      activeModel = PREFERRED_MODEL;
+    } else if (models.find((m) => m.startsWith("vaaniflow"))) {
+      activeModel = models.find((m) => m.startsWith("vaaniflow")) ?? null;
+    } else if (models.find((m) => m.startsWith("llama3"))) {
+      activeModel = models.find((m) => m.startsWith("llama3")) ?? null;
+    } else if (models.length > 0) {
+      activeModel = models[0];
+    }
+    return { available: true, activeModel, models, url: OLLAMA_BASE_URL };
+  } catch {
+    return { available: false, activeModel: null, models: [], url: OLLAMA_BASE_URL };
+  }
+}
+async function parseVoiceCommand(transcript, context) {
+  const cleanTranscript = transcript.trim();
+  const status = await getOllamaStatus();
+  if (status.available && status.activeModel) {
+    try {
+      const ollamaResult = await queryOllama(cleanTranscript, context, status.activeModel);
+      if (ollamaResult) {
+        return ollamaResult;
+      }
+    } catch {
+    }
+  }
+  return fallbackParse(cleanTranscript, context);
+}
+async function queryOllama(transcript, context, model) {
+  const sopContext = context.sops && context.sops.length > 0 ? context.sops.map((s) => `- [${s.category}] ${s.title}: ${s.content}`).join("\n") : "No custom SOPs saved yet.";
+  const catalogMatches = searchCatalog(transcript, 8);
+  const catalogContext = catalogMatches.length > 0 ? catalogMatches.map(
+    (c) => `- ${c.name} (${c.brand}, ${c.category}, ${c.packSizeG}g): \u20B9${c.priceInr}, GST ${c.gstPercent ?? 12}%`
+  ).join("\n") : "No direct packaged catalog match.";
+  const systemPrompt = `You are Vaani Flow's Core Multilingual Voice Agent for Indian small businesses and field workers.
+User role: ${context.role}, Trade: ${context.subCategory}, Preferred language: ${context.language}, Mode: ${context.mode ?? "workspace"}.
+Matched Indian Grocery Catalog Items (use these real Price_INR values if user omits price):
+${catalogContext}
+Saved SOPs for Staff Learning:
+${sopContext}
+
+Return ONLY valid JSON with this exact shape:
+{
+  "intent": "bill" | "udhaar" | "calculate" | "inventory_add" | "inventory_update" | "site_material" | "field_invoice" | "staff_learn" | "onboarding_profile",
+  "englishSummary": "concise English summary",
+  "confidence": 0.92,
+  "data": {
+    "items": [{"name": "English item name", "qty": 1, "unit": "kg|pcs|unit", "rate": 0, "amount": 0}],
+    "customerName": "optional string",
+    "isUdhaar": false,
+    "totalAmount": 0,
+    "expression": "math expression if calculate",
+    "calcResult": 0,
+    "inventoryItem": {"name": "string", "qty": 1, "unit": "pcs", "sellPrice": 0},
+    "siteName": "optional site name",
+    "materialStatus": "needed" | "to_order" | "done",
+    "dueDate": "optional YYYY-MM-DD or Tomorrow",
+    "laborCharge": 0,
+    "answer": "step-by-step guidance if staff_learn",
+    "onboarding": {"role": "shopkeeper|wholesaler|field_worker", "staffType": "owner|staff", "subCategory": "string", "language": "Hinglish|Hindi|English|Marathi|Tamil|Telugu|Bengali|Gujarati"}
+  }
+}`;
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 12e3);
+  const res = await fetch(`${OLLAMA_BASE_URL}/api/chat`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    signal: controller.signal,
+    body: JSON.stringify({
+      model,
+      stream: false,
+      format: "json",
+      messages: [
+        { role: "system", content: systemPrompt },
+        { role: "user", content: transcript }
+      ]
+    })
+  });
+  clearTimeout(timer);
+  if (!res.ok) return null;
+  const payload = await res.json();
+  const rawContent = payload.message?.content;
+  if (!rawContent) return null;
+  const parsed = JSON.parse(rawContent);
+  if (!parsed.intent) return null;
+  return {
+    intent: parsed.intent,
+    engine: "ollama",
+    model,
+    transcript,
+    englishSummary: parsed.englishSummary || transcript,
+    confidence: typeof parsed.confidence === "number" ? parsed.confidence : 0.9,
+    data: parsed.data || {}
+  };
+}
+function evaluateSpokenMath(input) {
+  const normalized = input.toLowerCase().replace(/kitna hua|kitna|total|calculate|hisab|batao|equals|=/g, "").replace(/\b(into|guna|times|x|multiply by)\b/g, "*").replace(/\b(plus|jod|add)\b/g, "+").replace(/\b(minus|ghata|less)\b/g, "-").replace(/\b(divide|divided by|bhag)\b/g, "/").replace(/[^0-9+\-*/().\s]/g, " ").trim();
+  if (!normalized || !/\d/.test(normalized) || !/[+\-*/]/.test(normalized)) {
+    return null;
+  }
+  try {
+    const sanitized = normalized.replace(/\s+/g, "");
+    if (!/^[0-9+\-*/().]+$/.test(sanitized)) return null;
+    const result = Function(`"use strict"; return (${sanitized})`)();
+    if (typeof result === "number" && Number.isFinite(result)) {
+      return { expression: sanitized, result: Math.round(result * 100) / 100 };
+    }
+  } catch {
+    return null;
+  }
+  return null;
+}
+var HINDI_ENGLISH_DICT = {
+  aata: "Wheat Flour (Atta)",
+  chawal: "Rice",
+  cheeni: "Sugar",
+  jeera: "Cumin Seeds (Jeera)",
+  tel: "Cooking Oil",
+  daal: "Lentils (Dal)",
+  namak: "Salt",
+  chai: "Tea Powder",
+  doodh: "Milk",
+  gas: "AC Gas Refill",
+  "copper pipe": "Copper Pipe",
+  capacitor: "Capacitor",
+  switch: "Electrical Switch",
+  wire: "Electrical Wire",
+  pipe: "PVC Pipe",
+  tap: "Water Tap"
+};
+function translateItemName(raw) {
+  const lower = raw.trim().toLowerCase();
+  for (const [key, eng] of Object.entries(HINDI_ENGLISH_DICT)) {
+    if (lower.includes(key)) return eng;
+  }
+  return raw.trim().replace(/\b\w/g, (c) => c.toUpperCase());
+}
+function fallbackParse(transcript, context) {
+  const lower = transcript.toLowerCase();
+  if (context.mode === "onboarding") {
+    let role = context.role;
+    if (/wholesal|distributor|thok/i.test(lower)) role = "wholesaler";
+    else if (/electric|plumb|ac|mechanic|field|site|carpenter|contractor|painter/i.test(lower)) role = "field_worker";
+    else if (/shop|kirana|dukaan|hardware|chemist|medical|store/i.test(lower)) role = "shopkeeper";
+    const staffType = /staff|helper|worker|apprentice|naya|junior/i.test(lower) ? "staff" : "owner";
+    let subCategory = "Kirana / Grocery";
+    if (role === "field_worker") {
+      if (/ac/i.test(lower)) subCategory = "AC / Appliance Mechanic";
+      else if (/plumb/i.test(lower)) subCategory = "Plumber";
+      else if (/electric/i.test(lower)) subCategory = "Electrician";
+      else subCategory = "Site Contractor";
+    } else if (role === "wholesaler") {
+      subCategory = "FMCG Distributor";
+    } else if (/hardware/i.test(lower)) {
+      subCategory = "Hardware";
+    } else if (/chemist|medical/i.test(lower)) {
+      subCategory = "Medical / Chemist";
+    }
+    const modules = role === "field_worker" ? ["site_materials", "field_invoice", "calculator", "staff_learning"] : ["billing", "calculator", "inventory", "khatabook", "staff_learning"];
+    return {
+      intent: "onboarding_profile",
+      engine: "fallback",
+      transcript,
+      englishSummary: `Configured workspace for ${role.replace("_", " ")} (${subCategory})`,
+      confidence: 0.88,
+      data: {
+        onboarding: { role, staffType, subCategory, language: context.language, modules }
+      }
+    };
+  }
+  if (context.mode === "staff_learn" || /kaise|how to|safety|steps|sikhao|naya staff|rule|standard rate/i.test(lower)) {
+    const matchingSop = context.sops?.find(
+      (s) => lower.split(/\s+/).some((w) => w.length > 3 && (s.title.toLowerCase().includes(w) || s.content.toLowerCase().includes(w)))
+    );
+    const answer = matchingSop ? `${matchingSop.title}: ${matchingSop.content}` : context.role === "field_worker" ? "Step 1: Turn off main power supply before inspection. Step 2: Log required materials by site name. Step 3: Speak parts & service charge at the end to generate the English PDF invoice." : "Step 1: Tap the mic and speak items + quantities in Hinglish. Step 2: Mention customer name if it is udhaar. Step 3: Confirm the card to auto-update stock and Khatabook.";
+    return {
+      intent: "staff_learn",
+      engine: "fallback",
+      transcript,
+      englishSummary: "Step-by-step staff guidance ready",
+      confidence: 0.86,
+      data: { answer }
+    };
+  }
+  const math = evaluateSpokenMath(transcript);
+  if (math && !/kilo|kg|gram|g\b|packet|bora|pipe|udhaar|site/i.test(lower)) {
+    return {
+      intent: "calculate",
+      engine: "fallback",
+      transcript,
+      englishSummary: `${math.expression} = ${math.result}`,
+      confidence: 0.94,
+      data: { expression: math.expression, calcResult: math.result }
+    };
+  }
+  if (/stock|inventory|add kar|jod do|godown/i.test(lower) && !/udhaar|bill|site/i.test(lower)) {
+    const match = transcript.match(/(\d+)\s*(packet|kg|kilo|pcs|piece|bora|carton|box)?\s+([a-zA-Z\s]+?)(?:\s+stock|\s+inventory|$)/i);
+    const qty = match ? Number(match[1]) : 10;
+    const unit = match?.[2] || "pcs";
+    const name = translateItemName(match?.[3] || "General Item");
+    return {
+      intent: "inventory_add",
+      engine: "fallback",
+      transcript,
+      englishSummary: `Add ${qty} ${unit} of ${name} to inventory`,
+      confidence: 0.87,
+      data: { inventoryItem: { name, qty, unit, sellPrice: 50 } }
+    };
+  }
+  if (context.role === "field_worker" && (/site|mangwana|chahiye|order|needed|kal/i.test(lower) && !/invoice|bill|charge|service|mr\.?\s/i.test(lower))) {
+    const siteMatch = transcript.match(/([a-zA-Z]+)\s+site/i);
+    const siteName = siteMatch ? `${siteMatch[1]} Site` : "Main Site";
+    const itemMatches = [...transcript.matchAll(/(\d+)\s+([a-zA-Z\s]+?)(?=,|aur|and|kal|mangwana|chahiye|$)/gi)];
+    const items2 = itemMatches.length > 0 ? itemMatches.map((m) => ({
+      name: translateItemName(m[2]),
+      qty: Number(m[1]),
+      unit: "pcs",
+      rate: 0,
+      amount: 0
+    })) : [{ name: "Site Material", qty: 1, unit: "pcs", rate: 0, amount: 0 }];
+    return {
+      intent: "site_material",
+      engine: "fallback",
+      transcript,
+      englishSummary: `Log ${items2.length} material(s) for ${siteName}`,
+      confidence: 0.89,
+      data: {
+        siteName,
+        items: items2,
+        materialStatus: /mangwana|order/i.test(lower) ? "to_order" : "needed",
+        dueDate: /kal|tomorrow/i.test(lower) ? "Tomorrow" : void 0
+      }
+    };
+  }
+  if (context.role === "field_worker") {
+    const custMatch2 = transcript.match(/(?:mr\.?|mrs\.?|shri)?\s*([A-Z][a-z]+)\s+(?:ke ghar|site|ka|ki)/i);
+    const customerName2 = custMatch2 ? custMatch2[1] : "Walk-in Customer";
+    const numberParts = [...transcript.matchAll(/([a-zA-Z\s]+?)\s+(\d{2,6})\b/gi)];
+    let laborCharge = 0;
+    const items2 = [];
+    for (const part of numberParts) {
+      const label = part[1].replace(/.*?(ke ghar|and|aur|,)/i, "").trim();
+      const amt = Number(part[2]);
+      if (/service|labour|labor|majdoori|visit/i.test(label)) {
+        laborCharge += amt;
+      } else if (label.length > 1) {
+        items2.push({ name: translateItemName(label), qty: 1, unit: "job", rate: amt, amount: amt });
+      }
+    }
+    const itemsTotal = items2.reduce((sum, i) => sum + i.amount, 0);
+    const totalAmount = itemsTotal + laborCharge;
+    return {
+      intent: "field_invoice",
+      engine: "fallback",
+      transcript,
+      englishSummary: `English PDF Invoice for ${customerName2} (Total \u20B9${totalAmount})`,
+      confidence: 0.9,
+      data: {
+        customerName: customerName2,
+        siteName: `${customerName2} Residence`,
+        items: items2,
+        laborCharge,
+        totalAmount
+      }
+    };
+  }
+  const isUdhaar = /udhaar|khate|credit|baaki/i.test(lower);
+  const custMatch = transcript.match(/([A-Za-z]+)\s+(?:ke|ka|ki)\s+(?:udhaar|khate)/i);
+  const customerName = custMatch ? custMatch[1] : isUdhaar ? "Regular Customer" : void 0;
+  const itemRegex = /(\d+)\s*(kilo|kg|gram|gm|g|packet|packets|bora|pcs|litre|l)?\s*([a-zA-Z&\s]{2,25}?)(?:\s+(\d+))?(?=,|\band\b|\baur\b|\bke\b|\bka\b|\bki\b|$)/gi;
+  const LOOSE_ITEM_WORDS = /\b(jeera|aata|atta|chawal|rice|cheeni|sugar|dal|daal|namak|salt|haldi|mirch|besan|maida|suji|poha|oil|tel)\b/i;
+  const items = [];
+  for (const m of transcript.matchAll(itemRegex)) {
+    const qty = Number(m[1]);
+    const unit = m[2] || "pcs";
+    const rawName = m[3].trim();
+    if (!rawName || /udhaar|khate|mein|rupaye|rs|plus|into/i.test(rawName)) continue;
+    const isLoose = LOOSE_ITEM_WORDS.test(rawName) || /^(kg|kilo|gram|gm|g)$/i.test(unit);
+    const catalogHit = !isLoose ? findBestCatalogMatch(rawName) : null;
+    const unitRate = m[4] ? Math.round(Number(m[4]) / qty * 100) / 100 : catalogHit ? catalogHit.priceInr : 0;
+    const explicitAmount = m[4] ? Number(m[4]) : Math.round(unitRate * qty * 100) / 100;
+    const gstPercent = isLoose ? 0 : catalogHit?.gstPercent ?? 12;
+    const gstAmount = Math.round(explicitAmount * gstPercent / 100 * 100) / 100;
+    items.push({
+      name: catalogHit ? catalogHit.name : translateItemName(rawName),
+      qty,
+      unit,
+      rate: unitRate,
+      amount: explicitAmount,
+      gstPercent,
+      gstAmount,
+      brand: catalogHit?.brand,
+      category: isLoose ? "Loose Kirana Item" : catalogHit?.category
+    });
+  }
+  const fallbackTotal = items.reduce((s, i) => s + i.amount, 0) || 100;
+  return {
+    intent: isUdhaar ? "udhaar" : "bill",
+    engine: "fallback",
+    transcript,
+    englishSummary: `${isUdhaar ? "Udhaar" : "Bill"} of \u20B9${fallbackTotal}${customerName ? ` for ${customerName}` : ""}`,
+    confidence: 0.88,
+    data: {
+      items,
+      customerName,
+      isUdhaar,
+      totalAmount: fallbackTotal
+    }
+  };
+}
+
+// shared/tradeConfig.ts
+var TRADE_PRESETS = {
+  shopkeeper: {
+    role: "shopkeeper",
+    label: "Shopkeeper",
+    subCategories: ["Kirana / Grocery", "Hardware", "Medical / Chemist", "Electronics", "Garments", "General Store"],
+    defaultModules: ["billing", "calculator", "inventory", "khatabook", "staff_learning"],
+    voiceExamples: [
+      "2 kilo aata 80 rupaye, 250g jeera 90, Rameshwar ke udhaar mein daal do",
+      "450 into 12 plus 300 kitna hua?",
+      "50 packet Maggi stock mein add kar do",
+      "Naya staff hoon, udhaar kaise log karna hai?"
+    ]
+  },
+  wholesaler: {
+    role: "wholesaler",
+    label: "Wholesaler",
+    subCategories: ["FMCG Distributor", "Grain & Pulses", "Hardware & Plumbing", "Pharma Wholesale", "Textiles"],
+    defaultModules: ["billing", "calculator", "inventory", "khatabook", "staff_learning"],
+    voiceExamples: [
+      "20 bora chawal 24000, Gupta Traders ke khate mein likho",
+      "120 into 85 plus 1500 kitna hua?",
+      "100 carton tel inventory mein add karo"
+    ]
+  },
+  field_worker: {
+    role: "field_worker",
+    label: "Field Worker",
+    subCategories: ["AC / Appliance Mechanic", "Electrician", "Plumber", "Carpenter", "Painter", "Site Contractor"],
+    defaultModules: ["site_materials", "field_invoice", "calculator", "staff_learning"],
+    voiceExamples: [
+      "Andheri site pe 2 copper pipe aur 1 capacitor kal mangwana hai",
+      "Mr Sharma ke ghar AC gas refill 1500, capacitor 600, service charge 400",
+      "AC gas refill ke safety steps kya hain?"
+    ]
+  }
+};
+
+// server/index.ts
+try {
+  process.loadEnvFile?.();
+} catch {
+}
+var execFileAsync = promisify(execFile);
+function createApp() {
+  const app2 = express();
+  app2.use(express.json({ limit: "10mb" }));
+  function getAuthUser(req) {
+    const header = req.headers.authorization || "";
+    const token = header.startsWith("Bearer ") ? header.slice(7) : "";
+    if (!token) return null;
+    const db = loadDb();
+    const userId = db.sessions[token];
+    if (!userId) return null;
+    return db.users.find((u) => u.id === userId) ?? null;
+  }
+  function requireAuth(req, res, next) {
+    const user = getAuthUser(req);
+    if (!user) {
+      res.status(401).json({ error: "Unauthorized" });
+      return;
+    }
+    req.user = user;
+    next();
+  }
+  app2.get("/api/health", async (_req, res) => {
+    const ollama = await getOllamaStatus();
+    res.json({ ok: true, ollama });
+  });
+  app2.get("/api/ollama/status", async (_req, res) => {
+    const ollama = await getOllamaStatus();
+    res.json(ollama);
+  });
+  app2.post("/api/auth/register", (req, res) => {
+    const { name, phone, email, password, businessName } = req.body;
+    if (!phone && !email || !password || password.length < 4) {
+      res.status(400).json({ error: "Provide phone or email, and a password (min 4 chars)." });
+      return;
+    }
+    const db = loadDb();
+    const exists = db.users.find(
+      (u) => phone && u.phone === phone || email && u.email?.toLowerCase() === email.toLowerCase()
+    );
+    if (exists) {
+      res.status(409).json({ error: "Account already exists with this phone or email." });
+      return;
+    }
+    const newUser = {
+      id: `usr-${crypto2.randomUUID().slice(0, 8)}`,
+      name: name?.trim() || "Business Owner",
+      phone: phone?.trim() || void 0,
+      email: email?.trim() || void 0,
+      passwordHash: hashPassword(password),
+      businessName: businessName?.trim() || "My Vaani Business",
+      role: "shopkeeper",
+      staffType: "owner",
+      subCategory: "Kirana / Grocery",
+      modules: TRADE_PRESETS.shopkeeper.defaultModules,
+      language: "Hinglish",
+      onboarded: false,
+      createdAt: (/* @__PURE__ */ new Date()).toISOString()
+    };
+    db.users.push(newUser);
+    const token = crypto2.randomUUID();
+    db.sessions[token] = newUser.id;
+    saveDb();
+    res.status(201).json({ token, user: sanitizeUser(newUser) });
+  });
+  app2.post("/api/auth/login", (req, res) => {
+    const { identifier, password } = req.body;
+    if (!identifier || !password) {
+      res.status(400).json({ error: "Phone/Email and password are required." });
+      return;
+    }
+    const db = loadDb();
+    const clean = identifier.trim().toLowerCase();
+    const user = db.users.find(
+      (u) => u.phone === identifier.trim() || u.email?.toLowerCase() === clean
+    );
+    if (!user || user.passwordHash !== hashPassword(password)) {
+      res.status(401).json({ error: "Invalid credentials." });
+      return;
+    }
+    const token = crypto2.randomUUID();
+    db.sessions[token] = user.id;
+    saveDb();
+    res.json({ token, user: sanitizeUser(user) });
+  });
+  app2.get("/api/auth/google/config", (_req, res) => {
+    res.json({
+      clientId: process.env.GOOGLE_CLIENT_ID || "601818746857-esd1auil2banj3sq8nmkeh6dhf3offau.apps.googleusercontent.com"
+    });
+  });
+  app2.post("/api/auth/google", async (req, res) => {
+    const { credential } = req.body;
+    if (!credential) {
+      res.status(400).json({ error: "Google credential is required." });
+      return;
+    }
+    try {
+      const verifyRes = await fetch(
+        `https://oauth2.googleapis.com/tokeninfo?id_token=${encodeURIComponent(credential)}`
+      );
+      if (!verifyRes.ok) {
+        res.status(401).json({ error: "Invalid Google token." });
+        return;
+      }
+      const payload = await verifyRes.json();
+      const expectedClientId = process.env.GOOGLE_CLIENT_ID || "601818746857-esd1auil2banj3sq8nmkeh6dhf3offau.apps.googleusercontent.com";
+      if (payload.aud !== expectedClientId || !payload.email) {
+        res.status(401).json({ error: "Google token audience mismatch." });
+        return;
+      }
+      const db = loadDb();
+      let user = db.users.find((u) => u.email?.toLowerCase() === payload.email.toLowerCase());
+      if (!user) {
+        user = {
+          id: `usr-${crypto2.randomUUID().slice(0, 8)}`,
+          name: payload.name || payload.email.split("@")[0],
+          email: payload.email,
+          passwordHash: hashPassword(crypto2.randomUUID()),
+          businessName: `${payload.name || "My"} Business`,
+          role: "shopkeeper",
+          staffType: "owner",
+          subCategory: "Kirana / Grocery",
+          modules: TRADE_PRESETS.shopkeeper.defaultModules,
+          language: "Hinglish",
+          onboarded: false,
+          createdAt: (/* @__PURE__ */ new Date()).toISOString()
+        };
+        db.users.push(user);
+      }
+      const token = crypto2.randomUUID();
+      db.sessions[token] = user.id;
+      saveDb();
+      res.json({ token, user: sanitizeUser(user) });
+    } catch {
+      res.status(500).json({ error: "Failed to verify Google login." });
+    }
+  });
+  app2.post("/api/auth/demo", (req, res) => {
+    const { role } = req.body || {};
+    const db = loadDb();
+    const targetId = role === "field_worker" ? "demo-field-1" : "demo-shop-1";
+    const user = db.users.find((u) => u.id === targetId) ?? db.users[0];
+    const token = crypto2.randomUUID();
+    db.sessions[token] = user.id;
+    saveDb();
+    res.json({ token, user: sanitizeUser(user) });
+  });
+  app2.get("/api/auth/me", requireAuth, (req, res) => {
+    const user = req.user;
+    res.json({ user: sanitizeUser(user) });
+  });
+  app2.post("/api/onboarding", requireAuth, (req, res) => {
+    const user = req.user;
+    const { role, staffType, subCategory, modules, language, businessName } = req.body;
+    if (role) user.role = role;
+    if (staffType) user.staffType = staffType;
+    if (subCategory) user.subCategory = subCategory;
+    if (modules && modules.length > 0) user.modules = modules;
+    if (language) user.language = language;
+    if (businessName) user.businessName = businessName;
+    user.onboarded = true;
+    saveDb();
+    res.json({ user: sanitizeUser(user) });
+  });
+  app2.put("/api/settings", requireAuth, (req, res) => {
+    const user = req.user;
+    const { role, staffType, subCategory, modules, language, businessName, name } = req.body;
+    if (role) user.role = role;
+    if (staffType) user.staffType = staffType;
+    if (subCategory) user.subCategory = subCategory;
+    if (modules) user.modules = modules;
+    if (language) user.language = language;
+    if (businessName) user.businessName = businessName;
+    if (name) user.name = name;
+    saveDb();
+    res.json({ user: sanitizeUser(user) });
+  });
+  app2.post("/api/voice/parse", requireAuth, async (req, res) => {
+    const user = req.user;
+    const { transcript, mode } = req.body;
+    if (!transcript || !transcript.trim()) {
+      res.status(400).json({ error: "Transcript is required." });
+      return;
+    }
+    const db = loadDb();
+    const userSops = db.sops.filter((s) => s.userId === user.id);
+    const result = await parseVoiceCommand(transcript, {
+      role: user.role,
+      subCategory: user.subCategory,
+      language: user.language,
+      mode: mode ?? "workspace",
+      sops: userSops
+    });
+    res.json(result);
+  });
+  app2.post("/api/voice/execute", requireAuth, (req, res) => {
+    const user = req.user;
+    const parsed = req.body;
+    const db = loadDb();
+    const today = todayISO();
+    if (parsed.intent === "bill" || parsed.intent === "udhaar") {
+      const items = parsed.data.items ?? [];
+      let totalProfit = 0;
+      for (const item of items) {
+        const inv = db.inventory.find(
+          (i) => i.userId === user.id && i.name.toLowerCase().includes(item.name.toLowerCase().split(" ")[0])
+        );
+        if (inv) {
+          inv.stock = Math.max(0, Math.round((inv.stock - item.qty) * 100) / 100);
+          inv.updatedAt = (/* @__PURE__ */ new Date()).toISOString();
+          const itemCost = inv.costPrice * item.qty;
+          item.costAmount = itemCost;
+          totalProfit += item.amount - itemCost;
+        } else {
+          totalProfit += Math.round(item.amount * 0.15 * 100) / 100;
+        }
+      }
+      const gstTotal = Math.round(
+        items.reduce((s, i) => s + (i.gstAmount ?? Math.round(i.amount * (i.gstPercent ?? 12) / 100 * 100) / 100), 0) * 100
+      ) / 100;
+      const entry = {
+        id: `kh-${crypto2.randomUUID().slice(0, 8)}`,
+        userId: user.id,
+        type: parsed.intent === "udhaar" || parsed.data.isUdhaar ? "udhaar" : "sale",
+        customerName: parsed.data.customerName || (parsed.intent === "udhaar" ? "Credit Customer" : "Walk-in"),
+        description: parsed.englishSummary,
+        items,
+        totalAmount: parsed.data.totalAmount ?? items.reduce((s, i) => s + i.amount, 0),
+        gstTotal,
+        profitAmount: Math.round(totalProfit * 100) / 100,
+        date: today,
+        createdAt: (/* @__PURE__ */ new Date()).toISOString()
+      };
+      db.khata.unshift(entry);
+      saveDb();
+      res.json({ executed: true, khataEntry: entry });
+      return;
+    }
+    if (parsed.intent === "inventory_add" && parsed.data.inventoryItem) {
+      const incoming = parsed.data.inventoryItem;
+      const existing = db.inventory.find(
+        (i) => i.userId === user.id && i.name.toLowerCase() === incoming.name.toLowerCase()
+      );
+      if (existing) {
+        existing.stock += incoming.qty;
+        existing.updatedAt = (/* @__PURE__ */ new Date()).toISOString();
+        saveDb();
+        res.json({ executed: true, inventoryItem: existing });
+        return;
+      }
+      const created = {
+        id: `inv-${crypto2.randomUUID().slice(0, 8)}`,
+        userId: user.id,
+        name: incoming.name,
+        stock: incoming.qty,
+        unit: incoming.unit || "pcs",
+        costPrice: Math.round((incoming.sellPrice ?? 50) * 0.8),
+        sellPrice: incoming.sellPrice ?? 50,
+        lowStockThreshold: 10,
+        updatedAt: (/* @__PURE__ */ new Date()).toISOString()
+      };
+      db.inventory.unshift(created);
+      saveDb();
+      res.json({ executed: true, inventoryItem: created });
+      return;
+    }
+    if (parsed.intent === "site_material") {
+      const siteName = parsed.data.siteName || "Main Site";
+      const items = parsed.data.items ?? [];
+      const created = items.map((item) => ({
+        id: `sm-${crypto2.randomUUID().slice(0, 8)}`,
+        userId: user.id,
+        siteName,
+        itemName: item.name,
+        qty: item.qty || 1,
+        unit: item.unit || "pcs",
+        status: parsed.data.materialStatus || "needed",
+        dueDate: parsed.data.dueDate,
+        createdAt: (/* @__PURE__ */ new Date()).toISOString()
+      }));
+      db.siteMaterials.unshift(...created);
+      saveDb();
+      res.json({ executed: true, siteMaterials: created });
+      return;
+    }
+    if (parsed.intent === "field_invoice") {
+      const invoice = {
+        id: `fv-${crypto2.randomUUID().slice(0, 8)}`,
+        userId: user.id,
+        invoiceNumber: `VF-${1001 + db.invoices.length}`,
+        customerName: parsed.data.customerName || "Customer",
+        siteName: parsed.data.siteName || "Job Site",
+        summary: parsed.englishSummary,
+        items: parsed.data.items ?? [],
+        laborCharge: parsed.data.laborCharge ?? 0,
+        totalAmount: parsed.data.totalAmount ?? 0,
+        originalTranscript: parsed.transcript,
+        date: today,
+        createdAt: (/* @__PURE__ */ new Date()).toISOString()
+      };
+      db.invoices.unshift(invoice);
+      saveDb();
+      res.json({ executed: true, invoice });
+      return;
+    }
+    res.json({ executed: false, parsed });
+  });
+  app2.get("/api/catalog", requireAuth, (req, res) => {
+    const q = typeof req.query.q === "string" ? req.query.q : "";
+    const items = searchCatalog(q, 20);
+    res.json({ items });
+  });
+  app2.post("/api/vision/detect", requireAuth, async (req, res) => {
+    const { imageBase64 } = req.body;
+    if (!imageBase64) {
+      res.status(400).json({ error: "imageBase64 is required." });
+      return;
+    }
+    const cleanB64 = imageBase64.replace(/^data:image\/\w+;base64,/, "");
+    const tmpImg = path3.join("/tmp", `vaani_scan_${Date.now()}.jpg`);
+    fs3.writeFileSync(tmpImg, Buffer.from(cleanB64, "base64"));
+    try {
+      const weightsBest = path3.resolve(process.cwd(), "runs", "detect", "vaaniflow_grocery", "weights", "best.pt");
+      const weightsLast = path3.resolve(process.cwd(), "runs", "detect", "vaaniflow_grocery", "weights", "last.pt");
+      if (fs3.existsSync(weightsBest) || fs3.existsSync(weightsLast)) {
+        const scriptPath = path3.resolve(process.cwd(), "scripts", "detect_yolo.py");
+        const { stdout } = await execFileAsync("python3", [scriptPath, tmpImg], { timeout: 15e3 });
+        const rawDetections = JSON.parse(stdout || "[]");
+        const items = rawDetections.map((d) => {
+          const cleanName = d.label.replace(/_/g, " ").replace(/-s/g, "'s");
+          const match = findBestCatalogMatch(cleanName);
+          const priceInr = match ? match.priceInr : 40;
+          const gstPercent = match?.gstPercent ?? 12;
+          return {
+            detectedLabel: cleanName,
+            confidence: d.confidence,
+            name: match ? match.name : cleanName,
+            brand: match?.brand || "Indian Brand",
+            priceInr,
+            gstPercent,
+            gstAmount: Math.round(priceInr * gstPercent / 100 * 100) / 100,
+            category: match ? match.category : "Kirana & General"
+          };
+        });
+        if (items.length > 0) {
+          res.json({ engine: "yolov8", items });
+          return;
+        }
+      }
+      const ollamaUrl = process.env.OLLAMA_URL || "http://localhost:11434";
+      const visionRes = await fetch(`${ollamaUrl}/api/generate`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          model: "moondream",
+          prompt: "List the Indian grocery product names visible in this image as a comma-separated list. Only output product names.",
+          images: [cleanB64],
+          stream: false
+        })
+      });
+      if (visionRes.ok) {
+        const vJson = await visionRes.json();
+        const labels = (vJson.response || "").split(/[,\n]/).map((s) => s.trim()).filter((s) => s.length > 2).slice(0, 5);
+        const items = labels.map((lbl) => {
+          const match = findBestCatalogMatch(lbl);
+          const priceInr = match ? match.priceInr : 40;
+          const gstPercent = match?.gstPercent ?? 12;
+          return {
+            detectedLabel: lbl,
+            confidence: 0.75,
+            name: match ? match.name : lbl,
+            brand: match?.brand || "Indian Brand",
+            priceInr,
+            gstPercent,
+            gstAmount: Math.round(priceInr * gstPercent / 100 * 100) / 100,
+            category: match ? match.category : "Kirana & General"
+          };
+        });
+        res.json({ engine: "ollama-moondream", items });
+        return;
+      }
+      res.json({ engine: "none", items: [] });
+    } catch (err) {
+      res.status(500).json({ error: err.message });
+    } finally {
+      fs3.unlink(tmpImg, () => {
+      });
+    }
+  });
+  app2.get("/api/inventory", requireAuth, (req, res) => {
+    const user = req.user;
+    const db = loadDb();
+    res.json({ items: db.inventory.filter((i) => i.userId === user.id) });
+  });
+  app2.post("/api/inventory", requireAuth, (req, res) => {
+    const user = req.user;
+    const { name, stock, unit, costPrice, sellPrice, lowStockThreshold } = req.body;
+    const db = loadDb();
+    const item = {
+      id: `inv-${crypto2.randomUUID().slice(0, 8)}`,
+      userId: user.id,
+      name,
+      stock: Number(stock) || 0,
+      unit: unit || "pcs",
+      costPrice: Number(costPrice) || 0,
+      sellPrice: Number(sellPrice) || 0,
+      lowStockThreshold: Number(lowStockThreshold) || 10,
+      updatedAt: (/* @__PURE__ */ new Date()).toISOString()
+    };
+    db.inventory.unshift(item);
+    saveDb();
+    res.status(201).json({ item });
+  });
+  app2.get("/api/khata", requireAuth, (req, res) => {
+    const user = req.user;
+    const dateFilter = typeof req.query.date === "string" ? req.query.date : "";
+    const db = loadDb();
+    const allEntries = db.khata.filter((k) => k.userId === user.id);
+    const entries = dateFilter ? allEntries.filter((k) => k.date === dateFilter) : allEntries;
+    const totalSales = entries.filter((e) => e.type === "sale").reduce((s, e) => s + e.totalAmount, 0);
+    const totalUdhaar = entries.filter((e) => e.type === "udhaar").reduce((s, e) => s + e.totalAmount, 0);
+    const totalExpenses = entries.filter((e) => e.type === "expense").reduce((s, e) => s + e.totalAmount, 0);
+    const netProfit = entries.reduce((s, e) => s + e.profitAmount, 0) - totalExpenses;
+    res.json({
+      entries,
+      summary: { totalSales, totalUdhaar, totalExpenses, netProfit }
+    });
+  });
+  app2.post("/api/khata", requireAuth, (req, res) => {
+    const user = req.user;
+    const { type, customerName, description, totalAmount, profitAmount, date, items, gstTotal } = req.body;
+    const db = loadDb();
+    const entry = {
+      id: `kh-${crypto2.randomUUID().slice(0, 8)}`,
+      userId: user.id,
+      type: type || "sale",
+      customerName: customerName || "Walk-in",
+      description: description || "Manual entry",
+      items: Array.isArray(items) ? items : [],
+      totalAmount: Number(totalAmount) || 0,
+      gstTotal: gstTotal !== void 0 ? Number(gstTotal) : 0,
+      profitAmount: Number(profitAmount) || 0,
+      date: date || todayISO(),
+      createdAt: (/* @__PURE__ */ new Date()).toISOString()
+    };
+    db.khata.unshift(entry);
+    saveDb();
+    res.status(201).json({ entry });
+  });
+  app2.get("/api/sites/materials", requireAuth, (req, res) => {
+    const user = req.user;
+    const db = loadDb();
+    res.json({ materials: db.siteMaterials.filter((m) => m.userId === user.id) });
+  });
+  app2.patch("/api/sites/materials/:id", requireAuth, (req, res) => {
+    const user = req.user;
+    const db = loadDb();
+    const item = db.siteMaterials.find((m) => m.id === req.params.id && m.userId === user.id);
+    if (!item) {
+      res.status(404).json({ error: "Not found" });
+      return;
+    }
+    if (req.body.status) item.status = req.body.status;
+    saveDb();
+    res.json({ material: item });
+  });
+  app2.get("/api/invoices", requireAuth, (req, res) => {
+    const user = req.user;
+    const db = loadDb();
+    res.json({ invoices: db.invoices.filter((inv) => inv.userId === user.id) });
+  });
+  app2.get("/api/sops", requireAuth, (req, res) => {
+    const user = req.user;
+    const db = loadDb();
+    res.json({ sops: db.sops.filter((s) => s.userId === user.id) });
+  });
+  app2.post("/api/sops", requireAuth, (req, res) => {
+    const user = req.user;
+    const { title, category, content } = req.body;
+    const db = loadDb();
+    const sop = {
+      id: `sop-${crypto2.randomUUID().slice(0, 8)}`,
+      userId: user.id,
+      title: title || "New SOP",
+      category: category || "General",
+      content: content || "",
+      updatedAt: (/* @__PURE__ */ new Date()).toISOString()
+    };
+    db.sops.unshift(sop);
+    saveDb();
+    res.status(201).json({ sop });
+  });
+  const distDir = path3.resolve(process.cwd(), "dist");
+  if (process.env.NODE_ENV === "production" && fs3.existsSync(distDir)) {
+    app2.use(express.static(distDir));
+    app2.get("/{*splat}", (_req, res) => {
+      res.sendFile(path3.join(distDir, "index.html"));
+    });
+  }
+  return app2;
+}
+var isMain = Boolean(process.argv[1]) && path3.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
+if (isMain) {
+  const port = Number(process.env.PORT) || 4e3;
+  const app2 = createApp();
+  app2.listen(port, () => {
+    console.log(`Vaani Flow API listening on http://localhost:${port}`);
+  });
+}
+
+// server/vercelEntry.ts
+var app = createApp();
+var vercelEntry_default = app;
+export {
+  vercelEntry_default as default
+};
