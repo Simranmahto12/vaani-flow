@@ -227,7 +227,8 @@ function createSeedState(): DatabaseState {
 }
 
 let memoryState: DatabaseState | null = null;
-const USE_MEMORY_ONLY = process.env.VAANI_IN_MEMORY_DB === '1';
+const USE_MEMORY_ONLY =
+  process.env.VAANI_IN_MEMORY_DB === '1' || process.env.VERCEL === '1';
 
 export function loadDb(): DatabaseState {
   if (memoryState) return memoryState;
