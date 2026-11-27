@@ -1,38 +1,37 @@
 {
-  "name": "vaani-flow",
+  "name": "vaani-flow-app",
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "Vaani Flow — Adaptive, multilingual, voice-first business management platform for Indian shopkeepers, wholesalers and field workers.",
+  "description": "Vaani Flow — Adaptive, multilingual, voice-first business OS with Ollama voice agent.",
   "scripts": {
     "dev": "node scripts/dev.mjs",
     "dev:server": "npx tsx watch server/index.ts",
     "dev:client": "npx vite --port 5173",
     "build": "npx tsc --noEmit && npx vite build",
     "start": "NODE_ENV=production npx tsx server/index.ts",
-    "test": "npx tsx --test tests/*.test.ts"
+    "test": "npx tsx --test tests/*.test.ts",
+    "train:ollama": "node scripts/trainOllama.mjs"
   },
   "dependencies": {
     "express": "^4.22.3",
-    "lucide-react": "^0.378.0",
+    "jspdf": "^2.5.2",
+    "lucide-react": "^0.468.0",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
-    "react-router-dom": "^7.18.6",
-    "recharts": "^2.15.4"
+    "react-router-dom": "^7.1.1",
+    "recharts": "^2.15.0"
   },
   "devDependencies": {
-    "@types/express": "^4.17.3",
-    "@types/react": "^18.3.31",
-    "@types/react-dom": "^18.3.7",
-    "@vitejs/plugin-react": "^4.7.0",
-    "autoprefixer": "^10.7.0",
-    "postcss": "^8.5.33",
-    "tailwindcss": "^3.4.19",
-    "tsx": "^4.23.15",
-    "typescript": "^5.9.3",
-    "vite": "^5.4.21"
-  },
-  "browserslist": [
-    "defaults"
-  ]
+    "@types/express": "^5.0.0",
+    "@types/react": "^18.3.12",
+    "@types/react-dom": "^18.3.1",
+    "@vitejs/plugin-react": "^4.3.4",
+    "autoprefixer": "^10.4.20",
+    "postcss": "^8.4.49",
+    "tailwindcss": "^3.4.16",
+    "tsx": "^4.19.2",
+    "typescript": "^5.7.2",
+    "vite": "^5.4.11"
+  }
 }

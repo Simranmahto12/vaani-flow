@@ -1,108 +1,78 @@
-import React, { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
-import { ArrowLeft, Check, Database, Download, Save } from 'lucide-react';
-import { ALL_MODULES, ALL_TRADES, ROLE_META, SUPPORTED_LANGUAGES } from '../../shared/tradeConfig';
-import type { ModuleId, SupportedLanguage, TradeType, UserRole } from '../../shared/types';
+import { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { Check, Save, ArrowLeft } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
-import { api } from '../api/client';
+import { apiFetch } from '../api/client';
+import { ALL_MODULES, SUPPORTED_LANGUAGES, TRADE_PRESETS } from '../../shared/tradeConfig';
+import type { ModuleId, SupportedLanguage, UserProfile, UserRole } from '../../shared/types';
+import Navbar from '../components/Navbar';
+import { VoiceInput } from '../components/VoiceInput';
+import { UI_TEXT } from '../i18n/translations';
 
-export const SettingsPage: React.FC = () => {
-  const { user, setUser } = useAuth();
+export default function SettingsPage() {
+  const { user, updateUser, uiLang } = useAuth();
+  const t = UI_TEXT[uiLang];
   const navigate = useNavigate();
 
-  const [role, setRole] = useState<UserRole>(user?.role ?? 'shopkeeper');
-  const [trade, setTrade] = useState<TradeType>(user?.trade ?? 'Kirana');
-  const [language, setLanguage] = useState<SupportedLanguage>(user?.language ?? 'Hinglish');
-  const [modules, setModules] = useState<ModuleId[]>(user?.modules ?? ROLE_META.shopkeeper.defaultModules);
   const [businessName, setBusinessName] = useState(user?.businessName ?? '');
-  const [businessPhone, setBusinessPhone] = useState(user?.businessPhone ?? '');
-  const [businessAddress, setBusinessAddress] = useState(user?.businessAddress ?? '');
-  const [gstin, setGstin] = useState(user?.gstin ?? '');
-  const [saving, setSaving] = useState(false);
-  const [statusMsg, setStatusMsg] = useState('');
+  const [role, setRole] = useState<UserRole>(user?.role ?? 'shopkeeper');
+  const [subCategory, setSubCategory] = useState(user?.subCategory ?? '');
+  const [language, setLanguage] = useState<SupportedLanguage>(user?.language ?? 'Hinglish');
+  const [modules, setModules] = useState<ModuleId[]>(user?.modules ?? []);
+  const [saved, setSaved] = useState(false);
 
-  const handleRoleChange = (nextRole: UserRole) => {
-    setRole(nextRole);
-    setModules(ROLE_META[nextRole].defaultModules);
-  };
-
-  const toggleModule = (id: ModuleId) => {
+  function toggleModule(id: ModuleId) {
     setModules((prev) => (prev.includes(id) ? prev.filter((m) => m !== id) : [...prev, id]));
-  };
+  }
 
-  const handleSave = async (e: React.FormEvent) => {
+  async function handleSave(e: React.FormEvent) {
     e.preventDefault();
-    setSaving(true);
-    setStatusMsg('');
-    try {
-      const { user: updated } = await api.updateProfile({
-        role,
-        trade,
-        language,
-        modules,
-        businessName,
-        businessPhone,
-        businessAddress,
-        gstin,
-        onboardingCompleted: true,
-      });
-      setUser(updated);
-      setStatusMsg('Settings saved! Your dashboard adapts immediately.');
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  const handleBackup = async () => {
-    const res = await api.createBackup();
-    setStatusMsg(`Database backup created: ${res.filename}`);
-  };
+    const res = await apiFetch<{ user: UserProfile }>('/api/settings', {
+      method: 'PUT',
+      body: JSON.stringify({ businessName, role, subCategory, language, modules }),
+    });
+    updateUser(res.user);
+    setSaved(true);
+    setTimeout(() => setSaved(false), 2000);
+  }
 
   return (
-    <div className="min-h-screen bg-[#FFFBF5] px-4 py-8 sm:px-6">
-      <div className="mx-auto max-w-3xl space-y-6">
-        <div className="flex items-center justify-between">
-          <Link to="/dashboard" className="inline-flex items-center gap-2 text-sm font-bold text-[#31395E] hover:text-orange-600">
-            <ArrowLeft className="h-4 w-4" /> Back to Dashboard
-          </Link>
-          <div className="flex gap-2">
-            <button
-              type="button"
-              onClick={handleBackup}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-[#EDE6DC] bg-white px-3.5 py-2 text-xs font-bold text-[#171C34] hover:border-orange-400"
-            >
-              <Database className="h-3.5 w-3.5 text-orange-600" /> Backup DB
-            </button>
-            <a
-              href="/api/export"
-              className="inline-flex items-center gap-1.5 rounded-xl border border-[#EDE6DC] bg-white px-3.5 py-2 text-xs font-bold text-[#171C34] hover:border-orange-400"
-            >
-              <Download className="h-3.5 w-3.5 text-emerald-600" /> Export JSON
-            </a>
-          </div>
-        </div>
+    <div className="min-h-screen bg-slate-50">
+      <Navbar />
+      <main className="mx-auto max-w-3xl px-4 py-8 sm:px-6">
+        <button
+          type="button"
+          onClick={() => navigate('/dashboard')}
+          className="mb-4 inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600 hover:text-slate-900"
+        >
+          <ArrowLeft className="h-3.5 w-3.5" /> {t.backToHome}
+        </button>
 
-        <form onSubmit={handleSave} className="space-y-6 rounded-3xl border border-[#EDE6DC] bg-white p-6 shadow-card sm:p-8">
+        <form onSubmit={handleSave} className="space-y-6 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+          <h1 className="text-xl font-extrabold text-slate-900">{t.customizeWorkspace}</h1>
+
           <div>
-            <h1 className="text-2xl font-extrabold text-[#171C34]">Workspace & Business Settings</h1>
-            <p className="text-xs text-[#646D8A]">
-              Update your role, trade, language, active modules, and invoice business profile.
-            </p>
+            <label className="mb-1 block text-xs font-bold text-slate-700">Business / Worker Name</label>
+            <VoiceInput
+              type="text"
+              value={businessName}
+              onChange={(e) => setBusinessName(e.target.value)}
+              onVoiceValue={(v) => setBusinessName(v)}
+            />
           </div>
-
-          {statusMsg && (
-            <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-xs font-bold text-emerald-800">
-              {statusMsg}
-            </div>
-          )}
 
           <div className="grid gap-4 sm:grid-cols-3">
             <div>
-              <label className="text-xs font-bold text-[#31395E]">Role</label>
+              <label className="mb-1 block text-xs font-bold text-slate-700">Role</label>
               <select
                 value={role}
-                onChange={(e) => handleRoleChange(e.target.value as UserRole)}
-                className="mt-1 w-full rounded-xl border border-[#E6DDD0] bg-[#FFFBF5] px-3 py-2.5 text-sm font-semibold"
+                onChange={(e) => {
+                  const next = e.target.value as UserRole;
+                  setRole(next);
+                  setSubCategory(TRADE_PRESETS[next].subCategories[0]);
+                  setModules(TRADE_PRESETS[next].defaultModules);
+                }}
+                className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm"
               >
                 <option value="shopkeeper">Shopkeeper</option>
                 <option value="wholesaler">Wholesaler</option>
@@ -110,117 +80,71 @@ export const SettingsPage: React.FC = () => {
               </select>
             </div>
             <div>
-              <label className="text-xs font-bold text-[#31395E]">Trade</label>
+              <label className="mb-1 block text-xs font-bold text-slate-700">Sub-Category</label>
               <select
-                value={trade}
-                onChange={(e) => setTrade(e.target.value as TradeType)}
-                className="mt-1 w-full rounded-xl border border-[#E6DDD0] bg-[#FFFBF5] px-3 py-2.5 text-sm font-semibold"
+                value={subCategory}
+                onChange={(e) => setSubCategory(e.target.value)}
+                className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm"
               >
-                {ALL_TRADES.map((t) => (
-                  <option key={t} value={t}>
-                    {t}
-                  </option>
+                {TRADE_PRESETS[role].subCategories.map((sub) => (
+                  <option key={sub} value={sub}>{sub}</option>
                 ))}
               </select>
             </div>
             <div>
-              <label className="text-xs font-bold text-[#31395E]">Preferred Language</label>
+              <label className="mb-1 block text-xs font-bold text-slate-700">Voice Language</label>
               <select
                 value={language}
                 onChange={(e) => setLanguage(e.target.value as SupportedLanguage)}
-                className="mt-1 w-full rounded-xl border border-[#E6DDD0] bg-[#FFFBF5] px-3 py-2.5 text-sm font-semibold"
+                className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm"
               >
                 {SUPPORTED_LANGUAGES.map((l) => (
-                  <option key={l.id} value={l.id}>
-                    {l.nativeLabel}
-                  </option>
+                  <option key={l} value={l}>{l}</option>
                 ))}
               </select>
             </div>
           </div>
 
           <div>
-            <label className="text-xs font-bold text-[#31395E]">Enabled Modules</label>
-            <div className="mt-2 grid gap-2 sm:grid-cols-2">
+            <label className="mb-2 block text-xs font-bold text-slate-700">Active Modules</label>
+            <div className="grid gap-2.5 sm:grid-cols-2">
               {ALL_MODULES.map((m) => {
-                const enabled = modules.includes(m.id);
+                const active = modules.includes(m.id);
                 return (
                   <button
                     key={m.id}
                     type="button"
                     onClick={() => toggleModule(m.id)}
-                    className={`flex items-center gap-2.5 rounded-xl border p-3 text-left text-xs ${
-                      enabled ? 'border-emerald-500 bg-emerald-50/60' : 'border-[#EDE6DC] opacity-70'
+                    className={`flex items-start gap-2.5 rounded-xl border p-3 text-left text-xs ${
+                      active ? 'border-blue-600 bg-blue-50/70' : 'border-slate-200'
                     }`}
                   >
-                    <span
-                      className={`flex h-4 w-4 items-center justify-center rounded ${
-                        enabled ? 'bg-emerald-600 text-white' : 'border border-slate-300'
+                    <div
+                      className={`mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded ${
+                        active ? 'bg-blue-600 text-white' : 'border border-slate-300'
                       }`}
                     >
-                      {enabled && <Check className="h-3 w-3" />}
-                    </span>
-                    <span className="font-bold text-[#171C34]">{m.label}</span>
+                      {active && <Check className="h-3 w-3" />}
+                    </div>
+                    <div>
+                      <div className="font-bold text-slate-900">{m.label}</div>
+                      <div className="text-slate-500">{m.description}</div>
+                    </div>
                   </button>
                 );
               })}
             </div>
           </div>
 
-          <div className="grid gap-4 sm:grid-cols-2">
-            <div>
-              <label className="text-xs font-bold text-[#31395E]">Business Name (for Invoices)</label>
-              <input
-                value={businessName}
-                onChange={(e) => setBusinessName(e.target.value)}
-                className="mt-1 w-full rounded-xl border border-[#E6DDD0] bg-[#FFFBF5] px-3.5 py-2.5 text-sm"
-              />
-            </div>
-            <div>
-              <label className="text-xs font-bold text-[#31395E]">Business Contact Phone</label>
-              <input
-                value={businessPhone}
-                onChange={(e) => setBusinessPhone(e.target.value)}
-                className="mt-1 w-full rounded-xl border border-[#E6DDD0] bg-[#FFFBF5] px-3.5 py-2.5 text-sm"
-              />
-            </div>
-            <div>
-              <label className="text-xs font-bold text-[#31395E]">GSTIN (optional)</label>
-              <input
-                value={gstin}
-                onChange={(e) => setGstin(e.target.value)}
-                className="mt-1 w-full rounded-xl border border-[#E6DDD0] bg-[#FFFBF5] px-3.5 py-2.5 text-sm"
-              />
-            </div>
-            <div>
-              <label className="text-xs font-bold text-[#31395E]">Business Address</label>
-              <input
-                value={businessAddress}
-                onChange={(e) => setBusinessAddress(e.target.value)}
-                className="mt-1 w-full rounded-xl border border-[#E6DDD0] bg-[#FFFBF5] px-3.5 py-2.5 text-sm"
-              />
-            </div>
-          </div>
-
-          <div className="flex justify-end gap-3">
-            <button
-              type="button"
-              onClick={() => navigate('/dashboard')}
-              className="rounded-xl border border-[#EDE6DC] px-4 py-2.5 text-xs font-bold text-[#31395E]"
-            >
-              Cancel
-            </button>
-            <button
-              type="submit"
-              disabled={saving}
-              className="inline-flex items-center gap-2 rounded-xl bg-orange-600 px-6 py-2.5 text-xs font-bold text-white shadow-warm hover:bg-orange-700"
-            >
-              <Save className="h-4 w-4" />
-              {saving ? 'Saving...' : 'Save Settings'}
-            </button>
-          </div>
+          <button
+            type="submit"
+            className="inline-flex items-center gap-2 rounded-xl bg-blue-600 px-5 py-2.5 text-sm font-bold text-white hover:bg-blue-700"
+          >
+            <Save className="h-4 w-4" />
+            {saved ? t.saved : t.saveChanges}
+          </button>
         </form>
-      </div>
+      </main>
     </div>
   );
-};
+}

@@ -1,17 +1,14 @@
 export type UserRole = 'shopkeeper' | 'wholesaler' | 'field_worker';
+export type StaffType = 'owner' | 'staff';
 
-export type TradeType =
-  | 'Kirana'
-  | 'Hardware'
-  | 'Medical'
-  | 'Electronics'
-  | 'Garments'
-  | 'Electrician'
-  | 'Plumber'
-  | 'AC Mechanic'
-  | 'Carpenter'
-  | 'Painter'
-  | 'General';
+export type ModuleId =
+  | 'billing'
+  | 'calculator'
+  | 'inventory'
+  | 'khatabook'
+  | 'site_materials'
+  | 'field_invoice'
+  | 'staff_learning';
 
 export type SupportedLanguage =
   | 'Hinglish'
@@ -21,32 +18,22 @@ export type SupportedLanguage =
   | 'Tamil'
   | 'Telugu'
   | 'Bengali'
-  | 'Gujarati';
-
-export type ModuleId =
-  | 'billing'
-  | 'khatabook'
-  | 'inventory'
-  | 'calculator'
-  | 'analytics'
-  | 'site_logs'
-  | 'pdf_invoicing';
+  | 'Gujarati'
+  | 'Punjabi'
+  | 'Kannada';
 
 export interface UserProfile {
   id: string;
   name: string;
-  phone: string;
-  email: string;
-  role: UserRole;
-  trade: TradeType;
-  language: SupportedLanguage;
-  modules: ModuleId[];
+  phone?: string;
+  email?: string;
   businessName: string;
-  businessPhone: string;
-  businessAddress: string;
-  gstin?: string;
-  onboardingCompleted: boolean;
-  isDemo: boolean;
+  role: UserRole;
+  staffType: StaffType;
+  subCategory: string;
+  modules: ModuleId[];
+  language: SupportedLanguage;
+  onboarded: boolean;
   createdAt: string;
 }
 
@@ -54,202 +41,116 @@ export interface InventoryItem {
   id: string;
   userId: string;
   name: string;
-  localAliases: string;
-  category: string;
-  sku: string;
-  unit: string;
   stock: number;
-  lowStockThreshold: number;
+  unit: string;
   costPrice: number;
-  sellingPrice: number;
+  sellPrice: number;
+  lowStockThreshold: number;
   updatedAt: string;
 }
 
-export interface Customer {
-  id: string;
-  userId: string;
+export interface BillLineItem {
   name: string;
-  phone: string;
-  address: string;
-  balanceUdhaar: number;
-  updatedAt: string;
-}
-
-export type TransactionType = 'sale' | 'udhaar' | 'payment_received' | 'expense';
-
-export interface TransactionItem {
-  id: string;
-  transactionId: string;
-  inventoryId?: string | null;
-  itemName: string;
-  quantity: number;
+  qty: number;
   unit: string;
   rate: number;
-  costRate: number;
-  lineTotal: number;
-  stockBefore?: number | null;
-  stockAfter?: number | null;
-  createdAt: string;
+  amount: number;
+  costAmount?: number;
+  gstPercent?: number;
+  gstAmount?: number;
+  brand?: string;
+  category?: string;
 }
 
-export interface Transaction {
+export interface KhataEntry {
   id: string;
   userId: string;
-  type: TransactionType;
-  customerId?: string | null;
-  customerName?: string | null;
-  paymentMode: 'cash' | 'upi' | 'udhaar' | 'bank';
+  type: 'sale' | 'udhaar' | 'expense' | 'udhaar_paid';
+  customerName?: string;
+  description: string;
+  items: BillLineItem[];
   totalAmount: number;
+  gstTotal?: number;
   profitAmount: number;
-  note: string;
-  voiceRaw?: string | null;
-  sourceMode: 'live-mic' | 'manual-text' | 'demo-sample' | 'form';
-  createdAt: string;
-  items?: TransactionItem[];
-}
-
-export interface Site {
-  id: string;
-  userId: string;
-  name: string;
-  address: string;
-  clientName: string;
-  clientPhone: string;
-  status: 'Active' | 'Completed' | 'On Hold';
+  date: string; // YYYY-MM-DD
   createdAt: string;
 }
-
-export type MaterialStatus = 'Needed' | 'To Order' | 'Purchased';
 
 export interface SiteMaterial {
   id: string;
   userId: string;
-  siteId?: string | null;
   siteName: string;
-  materialName: string;
-  quantity: number;
+  itemName: string;
+  qty: number;
   unit: string;
-  estimatedCost: number;
-  deliveryDate: string;
-  status: MaterialStatus;
-  voiceRaw?: string | null;
+  status: 'needed' | 'to_order' | 'done';
+  notes?: string;
+  dueDate?: string;
   createdAt: string;
 }
 
-export interface FieldJobMaterialUsed {
-  name: string;
-  quantity: number;
-  unit: string;
-  rate: number;
-  total: number;
-}
-
-export interface FieldJob {
+export interface FieldInvoice {
   id: string;
   userId: string;
-  siteId?: string | null;
-  siteName: string;
-  customerName: string;
-  customerPhone: string;
-  siteAddress: string;
-  originalDescription: string;
-  englishDescription: string;
-  labourCharge: number;
-  materials: FieldJobMaterialUsed[];
-  materialsTotal: number;
-  totalAmount: number;
-  status: 'Completed' | 'In Progress' | 'Invoiced';
   invoiceNumber: string;
+  customerName: string;
+  siteName: string;
+  summary: string;
+  items: BillLineItem[];
+  laborCharge: number;
+  totalAmount: number;
+  originalTranscript: string;
+  date: string;
   createdAt: string;
 }
 
-export type VoiceInputSource = 'live-mic' | 'manual-text' | 'demo-sample';
+export interface StaffSop {
+  id: string;
+  userId: string;
+  title: string;
+  category: string;
+  content: string;
+  updatedAt: string;
+}
 
 export type VoiceIntentType =
-  | 'CREATE_BILL'
-  | 'KHATA_ENTRY'
-  | 'CALCULATION'
-  | 'INVENTORY_ADD'
-  | 'INVENTORY_SEARCH'
-  | 'SITE_MATERIAL'
-  | 'FIELD_JOB_INVOICE'
-  | 'UNKNOWN';
+  | 'bill'
+  | 'udhaar'
+  | 'calculate'
+  | 'inventory_add'
+  | 'inventory_update'
+  | 'site_material'
+  | 'field_invoice'
+  | 'staff_learn'
+  | 'onboarding_profile'
+  | 'unknown';
 
-export interface ParsedBillLine {
-  inventoryId?: string | null;
-  itemName: string;
-  originalTerm?: string;
-  quantity: number;
-  unit: string;
-  rate: number;
-  costRate: number;
-  lineTotal: number;
-  matchedFromCatalog: boolean;
-}
-
-export interface EditableVoiceDraft {
-  bill?: {
-    customerName: string;
-    paymentMode: 'cash' | 'upi' | 'udhaar';
-    items: ParsedBillLine[];
-    udhaarAmount: number;
-    note: string;
-  };
-  khata?: {
-    customerName: string;
-    entryType: 'udhaar' | 'payment_received' | 'expense';
-    amount: number;
-    paymentMode: 'cash' | 'upi' | 'udhaar' | 'bank';
-    note: string;
-  };
-  calculation?: {
-    expression: string;
-    result: number;
-    summary: string;
-    suggestedItemName: string;
-  };
-  inventory?: {
-    action: 'add' | 'search';
-    itemName: string;
-    quantity: number;
-    unit: string;
-    sellingPrice: number;
-    costPrice: number;
-    lowStockThreshold: number;
-    matchedItems?: InventoryItem[];
-  };
-  siteMaterial?: {
-    siteName: string;
-    deliveryDate: string;
-    status: MaterialStatus;
-    items: Array<{
-      materialName: string;
-      quantity: number;
-      unit: string;
-      estimatedCost: number;
-    }>;
-  };
-  fieldJob?: {
-    siteName: string;
-    customerName: string;
-    customerPhone: string;
-    siteAddress: string;
-    originalDescription: string;
-    englishDescription: string;
-    labourCharge: number;
-    materials: FieldJobMaterialUsed[];
-  };
-}
-
-export interface VoiceProcessResult {
-  rawText: string;
-  source: VoiceInputSource;
-  detectedLanguage: SupportedLanguage;
-  translatedEnglish: string;
+export interface VoiceParseResult {
   intent: VoiceIntentType;
+  engine: 'ollama' | 'fallback';
+  model?: string;
+  transcript: string;
+  englishSummary: string;
   confidence: number;
-  intentReason: string;
-  draft: EditableVoiceDraft;
-  warnings: string[];
-  timestamp: string;
+  data: {
+    items?: BillLineItem[];
+    customerName?: string;
+    isUdhaar?: boolean;
+    totalAmount?: number;
+    expression?: string;
+    calcResult?: number;
+    inventoryItem?: { name: string; qty: number; unit: string; sellPrice?: number };
+    siteName?: string;
+    materialStatus?: 'needed' | 'to_order' | 'done';
+    dueDate?: string;
+    laborCharge?: number;
+    answer?: string;
+    onboarding?: {
+      role?: UserRole;
+      staffType?: StaffType;
+      subCategory?: string;
+      language?: SupportedLanguage;
+      modules?: ModuleId[];
+    };
+  };
 }

@@ -1,47 +1,157 @@
-import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
-import type { UserProfile } from '../../shared/types';
-import { api } from '../api/client';
+import React, { createContext, useContext, useEffect, useState } from 'react';
+import type { SupportedLanguage, UserProfile, UserRole } from '../../shared/types';
+import { apiFetch, getToken, setToken } from '../api/client';
+import type { UiLang } from '../i18n/translations';
+
+export type QuickVoiceLang = SupportedLanguage;
 
 interface AuthContextValue {
   user: UserProfile | null;
   loading: boolean;
-  refreshUser: () => Promise<void>;
-  setUser: (u: UserProfile | null) => void;
-  logout: () => Promise<void>;
+  uiLang: UiLang;
+  setUiLang: (lang: UiLang) => void;
+  voiceLang: SupportedLanguage;
+  setVoiceLang: (lang: SupportedLanguage) => void;
+  micStatus: 'unknown' | 'granted' | 'denied';
+  requestMicAccess: () => Promise<boolean>;
+  login: (identifier: string, password: string) => Promise<UserProfile>;
+  register: (payload: {
+    name: string;
+    phone?: string;
+    email?: string;
+    password: string;
+    businessName?: string;
+  }) => Promise<UserProfile>;
+  googleLogin: (credential: string) => Promise<UserProfile>;
+  demoLogin: (role: UserRole) => Promise<UserProfile>;
+  updateUser: (user: UserProfile) => void;
+  logout: () => void;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
 
-export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<UserProfile | null>(null);
   const [loading, setLoading] = useState(true);
-
-  const refreshUser = useCallback(async () => {
-    try {
-      const data = await api.me();
-      setUser(data.user);
-    } catch {
-      setUser(null);
-    } finally {
-      setLoading(false);
-    }
-  }, []);
+  const [uiLang, setUiLang] = useState<UiLang>('en');
+  const [voiceLang, setVoiceLang] = useState<SupportedLanguage>('Hinglish');
+  const [micStatus, setMicStatus] = useState<'unknown' | 'granted' | 'denied'>('unknown');
 
   useEffect(() => {
-    refreshUser();
-  }, [refreshUser]);
+    if (typeof navigator !== 'undefined' && navigator.permissions) {
+      navigator.permissions
+        .query({ name: 'microphone' as PermissionName })
+        .then((res) => {
+          if (res.state === 'granted') setMicStatus('granted');
+          else if (res.state === 'denied') setMicStatus('denied');
+        })
+        .catch(() => {});
+    }
 
-  const logout = useCallback(async () => {
-    await api.logout().catch(() => {});
-    setUser(null);
+    const token = getToken();
+    if (!token) {
+      setLoading(false);
+      return;
+    }
+    apiFetch<{ user: UserProfile }>('/api/auth/me')
+      .then((res) => {
+        setUser(res.user);
+        setVoiceLang(res.user.language || 'Hinglish');
+      })
+      .catch(() => setToken(null))
+      .finally(() => setLoading(false));
   }, []);
 
+  async function requestMicAccess(): Promise<boolean> {
+    if (typeof navigator === 'undefined' || !navigator.mediaDevices?.getUserMedia) {
+      setMicStatus('denied');
+      return false;
+    }
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      stream.getTracks().forEach((t) => t.stop());
+      setMicStatus('granted');
+      return true;
+    } catch {
+      setMicStatus('denied');
+      return false;
+    }
+  }
+
+  async function login(identifier: string, password: string) {
+    const res = await apiFetch<{ token: string; user: UserProfile }>('/api/auth/login', {
+      method: 'POST',
+      body: JSON.stringify({ identifier, password }),
+    });
+    setToken(res.token);
+    setUser(res.user);
+    return res.user;
+  }
+
+  async function register(payload: {
+    name: string;
+    phone?: string;
+    email?: string;
+    password: string;
+    businessName?: string;
+  }) {
+    const res = await apiFetch<{ token: string; user: UserProfile }>('/api/auth/register', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+    setToken(res.token);
+    setUser(res.user);
+    return res.user;
+  }
+
+  async function googleLogin(credential: string) {
+    const res = await apiFetch<{ token: string; user: UserProfile }>('/api/auth/google', {
+      method: 'POST',
+      body: JSON.stringify({ credential }),
+    });
+    setToken(res.token);
+    setUser(res.user);
+    return res.user;
+  }
+
+  async function demoLogin(role: UserRole) {
+    const res = await apiFetch<{ token: string; user: UserProfile }>('/api/auth/demo', {
+      method: 'POST',
+      body: JSON.stringify({ role }),
+    });
+    setToken(res.token);
+    setUser(res.user);
+    return res.user;
+  }
+
+  function logout() {
+    setToken(null);
+    setUser(null);
+  }
+
   return (
-    <AuthContext.Provider value={{ user, loading, refreshUser, setUser, logout }}>
+    <AuthContext.Provider
+      value={{
+        user,
+        loading,
+        uiLang,
+        setUiLang,
+        voiceLang,
+        setVoiceLang,
+        micStatus,
+        requestMicAccess,
+        login,
+        register,
+        googleLogin,
+        demoLogin,
+        updateUser: setUser,
+        logout,
+      }}
+    >
       {children}
     </AuthContext.Provider>
   );
-};
+}
 
 export function useAuth() {
   const ctx = useContext(AuthContext);
