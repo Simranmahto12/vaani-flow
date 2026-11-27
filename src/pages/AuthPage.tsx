@@ -27,7 +27,7 @@ declare global {
 
 const GOOGLE_CLIENT_ID =
   import.meta.env.VITE_GOOGLE_CLIENT_ID ||
-  '601818746857-dh3skj3lmbnpn6hpmu6dg40r9hnpodh0.apps.googleusercontent.com';
+  '601818746857-esd1auil2banj3sq8nmkeh6dhf3offau.apps.googleusercontent.com';
 
 export default function AuthPage() {
   const [params] = useSearchParams();

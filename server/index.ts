@@ -16,6 +16,12 @@ import { promisify } from 'node:util';
 import { getOllamaStatus, parseVoiceCommand } from './ollamaAgent.ts';
 import { findBestCatalogMatch, searchCatalog } from './catalog.ts';
 
+try {
+  process.loadEnvFile?.();
+} catch {
+  // .env optional
+}
+
 const execFileAsync = promisify(execFile);
 import type { ModuleId, SupportedLanguage, UserRole, VoiceParseResult } from '../shared/types.ts';
 import { TRADE_PRESETS } from '../shared/tradeConfig.ts';
@@ -137,7 +143,7 @@ export function createApp() {
     res.json({
       clientId:
         process.env.GOOGLE_CLIENT_ID ||
-        '601818746857-dh3skj3lmbnpn6hpmu6dg40r9hnpodh0.apps.googleusercontent.com',
+        '601818746857-esd1auil2banj3sq8nmkeh6dhf3offau.apps.googleusercontent.com',
     });
   });
 
@@ -166,7 +172,7 @@ export function createApp() {
 
       const expectedClientId =
         process.env.GOOGLE_CLIENT_ID ||
-        '601818746857-dh3skj3lmbnpn6hpmu6dg40r9hnpodh0.apps.googleusercontent.com';
+        '601818746857-esd1auil2banj3sq8nmkeh6dhf3offau.apps.googleusercontent.com';
 
       if (payload.aud !== expectedClientId || !payload.email) {
         res.status(401).json({ error: 'Google token audience mismatch.' });
