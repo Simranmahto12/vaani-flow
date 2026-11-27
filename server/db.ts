@@ -1,176 +1,261 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { DatabaseSync, backup } from 'node:sqlite';
+import crypto from 'node:crypto';
+import type {
+  FieldInvoice,
+  InventoryItem,
+  KhataEntry,
+  SiteMaterial,
+  StaffSop,
+  UserProfile,
+} from '../shared/types.ts';
 
-const DATA_DIR = path.resolve(process.cwd(), 'data');
-const BACKUP_DIR = path.join(DATA_DIR, 'backups');
-
-export function ensureDataDirs() {
-  if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
-  if (!fs.existsSync(BACKUP_DIR)) fs.mkdirSync(BACKUP_DIR, { recursive: true });
+export interface StoredUser extends UserProfile {
+  passwordHash: string;
 }
 
-let dbInstance: DatabaseSync | null = null;
-
-export function getDb(customPath?: string): DatabaseSync {
-  if (dbInstance && !customPath) return dbInstance;
-  ensureDataDirs();
-  const dbPath = customPath ?? path.join(DATA_DIR, 'vaaniflow.db');
-  const db = new DatabaseSync(dbPath);
-  db.exec('PRAGMA journal_mode = WAL;');
-  db.exec('PRAGMA foreign_keys = ON;');
-  initSchema(db);
-  if (!customPath) dbInstance = db;
-  return db;
+export interface DatabaseState {
+  users: StoredUser[];
+  sessions: Record<string, string>; // token -> userId
+  inventory: InventoryItem[];
+  khata: KhataEntry[];
+  siteMaterials: SiteMaterial[];
+  invoices: FieldInvoice[];
+  sops: StaffSop[];
 }
 
-export function initSchema(db: DatabaseSync) {
-  db.exec(`
-    CREATE TABLE IF NOT EXISTS users (
-      id TEXT PRIMARY KEY,
-      name TEXT NOT NULL,
-      phone TEXT DEFAULT '',
-      email TEXT DEFAULT '',
-      password_hash TEXT NOT NULL,
-      salt TEXT NOT NULL,
-      role TEXT NOT NULL DEFAULT 'shopkeeper',
-      trade TEXT NOT NULL DEFAULT 'Kirana',
-      language TEXT NOT NULL DEFAULT 'Hinglish',
-      modules_json TEXT NOT NULL,
-      business_name TEXT NOT NULL DEFAULT '',
-      business_phone TEXT NOT NULL DEFAULT '',
-      business_address TEXT NOT NULL DEFAULT '',
-      gstin TEXT DEFAULT '',
-      onboarding_completed INTEGER NOT NULL DEFAULT 0,
-      is_demo INTEGER NOT NULL DEFAULT 0,
-      created_at TEXT NOT NULL
-    );
+const DATA_DIR = path.resolve(process.cwd(), 'server', 'data');
+const DB_FILE = path.join(DATA_DIR, 'db.json');
 
-    CREATE INDEX IF NOT EXISTS idx_users_phone ON users(phone);
-    CREATE INDEX IF NOT EXISTS idx_users_email ON users(email);
-
-    CREATE TABLE IF NOT EXISTS sessions (
-      token_hash TEXT PRIMARY KEY,
-      user_id TEXT NOT NULL,
-      expires_at TEXT NOT NULL,
-      created_at TEXT NOT NULL,
-      FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
-    );
-
-    CREATE TABLE IF NOT EXISTS inventory (
-      id TEXT PRIMARY KEY,
-      user_id TEXT NOT NULL,
-      name TEXT NOT NULL,
-      local_aliases TEXT NOT NULL DEFAULT '',
-      category TEXT NOT NULL DEFAULT 'General',
-      sku TEXT NOT NULL DEFAULT '',
-      unit TEXT NOT NULL DEFAULT 'pcs',
-      stock REAL NOT NULL DEFAULT 0,
-      low_stock_threshold REAL NOT NULL DEFAULT 5,
-      cost_price REAL NOT NULL DEFAULT 0,
-      selling_price REAL NOT NULL DEFAULT 0,
-      updated_at TEXT NOT NULL,
-      FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
-    );
-
-    CREATE TABLE IF NOT EXISTS customers (
-      id TEXT PRIMARY KEY,
-      user_id TEXT NOT NULL,
-      name TEXT NOT NULL,
-      phone TEXT NOT NULL DEFAULT '',
-      address TEXT NOT NULL DEFAULT '',
-      balance_udhaar REAL NOT NULL DEFAULT 0,
-      updated_at TEXT NOT NULL,
-      FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
-    );
-
-    CREATE TABLE IF NOT EXISTS transactions (
-      id TEXT PRIMARY KEY,
-      user_id TEXT NOT NULL,
-      type TEXT NOT NULL,
-      customer_id TEXT,
-      customer_name TEXT DEFAULT '',
-      payment_mode TEXT NOT NULL DEFAULT 'cash',
-      total_amount REAL NOT NULL DEFAULT 0,
-      profit_amount REAL NOT NULL DEFAULT 0,
-      note TEXT NOT NULL DEFAULT '',
-      voice_raw TEXT DEFAULT '',
-      source_mode TEXT NOT NULL DEFAULT 'form',
-      created_at TEXT NOT NULL,
-      FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
-    );
-
-    CREATE TABLE IF NOT EXISTS transaction_items (
-      id TEXT PRIMARY KEY,
-      transaction_id TEXT NOT NULL,
-      inventory_id TEXT,
-      item_name TEXT NOT NULL,
-      quantity REAL NOT NULL,
-      unit TEXT NOT NULL DEFAULT 'pcs',
-      rate REAL NOT NULL,
-      cost_rate REAL NOT NULL DEFAULT 0,
-      line_total REAL NOT NULL,
-      stock_before REAL,
-      stock_after REAL,
-      created_at TEXT NOT NULL,
-      FOREIGN KEY (transaction_id) REFERENCES transactions(id) ON DELETE CASCADE
-    );
-
-    CREATE TABLE IF NOT EXISTS sites (
-      id TEXT PRIMARY KEY,
-      user_id TEXT NOT NULL,
-      name TEXT NOT NULL,
-      address TEXT NOT NULL DEFAULT '',
-      client_name TEXT NOT NULL DEFAULT '',
-      client_phone TEXT NOT NULL DEFAULT '',
-      status TEXT NOT NULL DEFAULT 'Active',
-      created_at TEXT NOT NULL,
-      FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
-    );
-
-    CREATE TABLE IF NOT EXISTS site_materials (
-      id TEXT PRIMARY KEY,
-      user_id TEXT NOT NULL,
-      site_id TEXT,
-      site_name TEXT NOT NULL,
-      material_name TEXT NOT NULL,
-      quantity REAL NOT NULL DEFAULT 1,
-      unit TEXT NOT NULL DEFAULT 'pcs',
-      estimated_cost REAL NOT NULL DEFAULT 0,
-      delivery_date TEXT NOT NULL DEFAULT '',
-      status TEXT NOT NULL DEFAULT 'Needed',
-      voice_raw TEXT DEFAULT '',
-      created_at TEXT NOT NULL,
-      FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
-    );
-
-    CREATE TABLE IF NOT EXISTS field_jobs (
-      id TEXT PRIMARY KEY,
-      user_id TEXT NOT NULL,
-      site_id TEXT,
-      site_name TEXT NOT NULL,
-      customer_name TEXT NOT NULL,
-      customer_phone TEXT NOT NULL DEFAULT '',
-      site_address TEXT NOT NULL DEFAULT '',
-      original_description TEXT NOT NULL DEFAULT '',
-      english_description TEXT NOT NULL DEFAULT '',
-      labour_charge REAL NOT NULL DEFAULT 0,
-      materials_json TEXT NOT NULL DEFAULT '[]',
-      materials_total REAL NOT NULL DEFAULT 0,
-      total_amount REAL NOT NULL DEFAULT 0,
-      status TEXT NOT NULL DEFAULT 'Completed',
-      invoice_number TEXT NOT NULL DEFAULT '',
-      created_at TEXT NOT NULL,
-      FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
-    );
-  `);
+export function hashPassword(password: string): string {
+  return crypto.createHash('sha256').update(password).digest('hex');
 }
 
-export async function createDatabaseBackup(db: DatabaseSync): Promise<{ filename: string; path: string }> {
-  ensureDataDirs();
-  const stamp = new Date().toISOString().replace(/[:.]/g, '-');
-  const filename = `vaaniflow-backup-${stamp}.db`;
-  const targetPath = path.join(BACKUP_DIR, filename);
-  await backup(db, targetPath);
-  return { filename, path: targetPath };
+export function todayISO(): string {
+  return new Date().toISOString().slice(0, 10);
+}
+
+function createSeedState(): DatabaseState {
+  const demoShopId = 'demo-shop-1';
+  const demoFieldId = 'demo-field-1';
+  const today = todayISO();
+  const yesterday = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
+
+  return {
+    users: [
+      {
+        id: demoShopId,
+        name: 'Ramesh Sharma',
+        phone: '9876543210',
+        email: 'ramesh@vaaniflow.in',
+        passwordHash: hashPassword('demo123'),
+        businessName: 'Sharma Kirana & General Store',
+        role: 'shopkeeper',
+        staffType: 'owner',
+        subCategory: 'Kirana / Grocery',
+        modules: ['billing', 'calculator', 'inventory', 'khatabook', 'staff_learning'],
+        language: 'Hinglish',
+        onboarded: true,
+        createdAt: new Date().toISOString(),
+      },
+      {
+        id: demoFieldId,
+        name: 'Vikram Patil',
+        phone: '9820098200',
+        email: 'vikram@vaaniflow.in',
+        passwordHash: hashPassword('demo123'),
+        businessName: 'Patil AC & Electrical Services',
+        role: 'field_worker',
+        staffType: 'owner',
+        subCategory: 'AC / Appliance Mechanic',
+        modules: ['site_materials', 'field_invoice', 'calculator', 'staff_learning'],
+        language: 'Hinglish',
+        onboarded: true,
+        createdAt: new Date().toISOString(),
+      },
+    ],
+    sessions: {},
+    inventory: [
+      {
+        id: 'inv-1',
+        userId: demoShopId,
+        name: 'Wheat Flour (Atta)',
+        stock: 48,
+        unit: 'kg',
+        costPrice: 34,
+        sellPrice: 40,
+        lowStockThreshold: 15,
+        updatedAt: new Date().toISOString(),
+      },
+      {
+        id: 'inv-2',
+        userId: demoShopId,
+        name: 'Cumin Seeds (Jeera)',
+        stock: 6,
+        unit: 'kg',
+        costPrice: 310,
+        sellPrice: 360,
+        lowStockThreshold: 8,
+        updatedAt: new Date().toISOString(),
+      },
+      {
+        id: 'inv-3',
+        userId: demoShopId,
+        name: 'Cooking Oil (1L)',
+        stock: 28,
+        unit: 'pcs',
+        costPrice: 125,
+        sellPrice: 145,
+        lowStockThreshold: 10,
+        updatedAt: new Date().toISOString(),
+      },
+    ],
+    khata: [
+      {
+        id: 'kh-1',
+        userId: demoShopId,
+        type: 'sale',
+        customerName: 'Cash Counter',
+        description: 'Morning loose grocery sales',
+        items: [
+          { name: 'Wheat Flour (Atta)', qty: 5, unit: 'kg', rate: 40, amount: 200, costAmount: 170 },
+          { name: 'Cooking Oil (1L)', qty: 2, unit: 'pcs', rate: 145, amount: 290, costAmount: 250 },
+        ],
+        totalAmount: 490,
+        profitAmount: 70,
+        date: today,
+        createdAt: new Date().toISOString(),
+      },
+      {
+        id: 'kh-2',
+        userId: demoShopId,
+        type: 'udhaar',
+        customerName: 'Rameshwar Ji',
+        description: '2kg Atta + 250g Jeera (Credit)',
+        items: [
+          { name: 'Wheat Flour (Atta)', qty: 2, unit: 'kg', rate: 40, amount: 80, costAmount: 68 },
+          { name: 'Cumin Seeds (Jeera)', qty: 0.25, unit: 'kg', rate: 360, amount: 90, costAmount: 77.5 },
+        ],
+        totalAmount: 170,
+        profitAmount: 24.5,
+        date: today,
+        createdAt: new Date().toISOString(),
+      },
+      {
+        id: 'kh-3',
+        userId: demoShopId,
+        type: 'sale',
+        customerName: 'Meena Devi',
+        description: 'Yesterday evening bill',
+        items: [{ name: 'Cooking Oil (1L)', qty: 4, unit: 'pcs', rate: 145, amount: 580, costAmount: 500 }],
+        totalAmount: 580,
+        profitAmount: 80,
+        date: yesterday,
+        createdAt: new Date(Date.now() - 86400000).toISOString(),
+      },
+    ],
+    siteMaterials: [
+      {
+        id: 'sm-1',
+        userId: demoFieldId,
+        siteName: 'Andheri Site',
+        itemName: 'Copper Pipe',
+        qty: 2,
+        unit: 'pcs',
+        status: 'to_order',
+        dueDate: 'Tomorrow',
+        createdAt: new Date().toISOString(),
+      },
+      {
+        id: 'sm-2',
+        userId: demoFieldId,
+        siteName: 'Andheri Site',
+        itemName: 'Capacitor (45 MFD)',
+        qty: 1,
+        unit: 'pcs',
+        status: 'needed',
+        dueDate: 'Tomorrow',
+        createdAt: new Date().toISOString(),
+      },
+    ],
+    invoices: [
+      {
+        id: 'fv-1',
+        userId: demoFieldId,
+        invoiceNumber: 'VF-1001',
+        customerName: 'Mr. Sharma',
+        siteName: 'Bandra West Flat 402',
+        summary: 'Split AC Gas Refill, Capacitor Replacement & Servicing',
+        items: [
+          { name: 'AC Gas Refill (R32)', qty: 1, unit: 'job', rate: 1500, amount: 1500 },
+          { name: 'Capacitor Replacement', qty: 1, unit: 'pcs', rate: 600, amount: 600 },
+        ],
+        laborCharge: 400,
+        totalAmount: 2500,
+        originalTranscript: 'Mr Sharma ke ghar AC gas refill 1500, capacitor 600, service charge 400',
+        date: today,
+        createdAt: new Date().toISOString(),
+      },
+    ],
+    sops: [
+      {
+        id: 'sop-1',
+        userId: demoShopId,
+        title: 'How to Log Rush-Hour Udhaar',
+        category: 'Billing & Credit',
+        content: 'Speak item quantities and customer name together (e.g., "2 kilo aata Rameshwar ke udhaar mein daal do"). Always confirm the customer name before saving.',
+        updatedAt: new Date().toISOString(),
+      },
+      {
+        id: 'sop-2',
+        userId: demoShopId,
+        title: 'Loose Grain Pricing Rule',
+        category: 'Pricing',
+        content: 'Atta is ₹40/kg, Jeera is ₹360/kg (₹90 per 250g). Give ₹2/kg discount only on orders above 10kg.',
+        updatedAt: new Date().toISOString(),
+      },
+      {
+        id: 'sop-3',
+        userId: demoFieldId,
+        title: 'AC Gas Refill Safety Checklist',
+        category: 'Safety SOP',
+        content: '1. Turn off main MCB before opening outdoor unit. 2. Check copper flare joints for leaks with soap water. 3. Verify pressure gauge before closing valve.',
+        updatedAt: new Date().toISOString(),
+      },
+    ],
+  };
+}
+
+let memoryState: DatabaseState | null = null;
+const USE_MEMORY_ONLY = process.env.VAANI_IN_MEMORY_DB === '1';
+
+export function loadDb(): DatabaseState {
+  if (memoryState) return memoryState;
+  if (!USE_MEMORY_ONLY && fs.existsSync(DB_FILE)) {
+    try {
+      const raw = fs.readFileSync(DB_FILE, 'utf-8');
+      memoryState = JSON.parse(raw) as DatabaseState;
+      return memoryState;
+    } catch {
+      // recreate if corrupted
+    }
+  }
+  memoryState = createSeedState();
+  saveDb();
+  return memoryState;
+}
+
+export function saveDb(): void {
+  if (USE_MEMORY_ONLY || !memoryState) return;
+  fs.mkdirSync(DATA_DIR, { recursive: true });
+  fs.writeFileSync(DB_FILE, JSON.stringify(memoryState, null, 2), 'utf-8');
+}
+
+export function resetDbForTests(): void {
+  memoryState = createSeedState();
+}
+
+export function sanitizeUser(user: StoredUser): UserProfile {
+  const { passwordHash: _, ...rest } = user;
+  return rest;
 }

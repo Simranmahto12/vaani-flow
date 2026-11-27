@@ -1,33 +1,44 @@
 import React from 'react';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { AuthProvider, useAuth } from './context/AuthContext';
-import { LandingPage } from './pages/LandingPage';
-import { AuthPage } from './pages/AuthPage';
-import { OnboardingPage } from './pages/OnboardingPage';
-import { DashboardPage } from './pages/DashboardPage';
-import { SettingsPage } from './pages/SettingsPage';
+import LandingPage from './pages/LandingPage';
+import AuthPage from './pages/AuthPage';
+import OnboardingPage from './pages/OnboardingPage';
+import DashboardPage from './pages/DashboardPage';
+import BillingPage from './pages/BillingPage';
+import InventoryPage from './pages/InventoryPage';
+import KhatabookPage from './pages/KhatabookPage';
+import SitesPage from './pages/SitesPage';
+import InvoicesPage from './pages/InvoicesPage';
+import LearningPage from './pages/LearningPage';
+import SettingsPage from './pages/SettingsPage';
+import FloatingVoiceOrb from './components/FloatingVoiceOrb';
 
-const ProtectedRoute: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+function ProtectedRoute({ children }: { children: React.ReactNode }) {
   const { user, loading } = useAuth();
   if (loading) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-[#FFFBF5] text-sm font-bold text-[#31395E]">
+      <div className="flex min-h-screen items-center justify-center text-sm font-semibold text-slate-500">
         Loading Vaani Flow...
       </div>
     );
   }
-  if (!user) return <Navigate to="/login" replace />;
-  return <>{children}</>;
-};
+  if (!user) return <Navigate to="/auth?mode=login" replace />;
+  return (
+    <>
+      {children}
+      <FloatingVoiceOrb />
+    </>
+  );
+}
 
-export const App: React.FC = () => {
+export default function App() {
   return (
     <AuthProvider>
       <BrowserRouter>
         <Routes>
           <Route path="/" element={<LandingPage />} />
-          <Route path="/login" element={<AuthPage mode="login" />} />
-          <Route path="/register" element={<AuthPage mode="register" />} />
+          <Route path="/auth" element={<AuthPage />} />
           <Route
             path="/onboarding"
             element={
@@ -45,6 +56,54 @@ export const App: React.FC = () => {
             }
           />
           <Route
+            path="/billing"
+            element={
+              <ProtectedRoute>
+                <BillingPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/inventory"
+            element={
+              <ProtectedRoute>
+                <InventoryPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/khatabook"
+            element={
+              <ProtectedRoute>
+                <KhatabookPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/sites"
+            element={
+              <ProtectedRoute>
+                <SitesPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/invoices"
+            element={
+              <ProtectedRoute>
+                <InvoicesPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/learning"
+            element={
+              <ProtectedRoute>
+                <LearningPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
             path="/settings"
             element={
               <ProtectedRoute>
@@ -57,6 +116,4 @@ export const App: React.FC = () => {
       </BrowserRouter>
     </AuthProvider>
   );
-};
-
-export default App;
+}

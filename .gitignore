@@ -1,12 +1,7 @@
-node_modules/
-dist/
-coverage/
+node_modules
+dist
 .env
-.env.*
-!.env.example
-*.sqlite
-*.sqlite-*
-*.db
-*.db-*
-npm-debug.log*
+runs
+*.pt
+server/data/db.json
 .DS_Store
