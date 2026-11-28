@@ -752,8 +752,15 @@ function createApp() {
         return;
       }
       const payload = await verifyRes.json();
-      const expectedClientId = process.env.GOOGLE_CLIENT_ID || "601818746857-esd1auil2banj3sq8nmkeh6dhf3offau.apps.googleusercontent.com";
-      if (payload.aud !== expectedClientId || !payload.email) {
+      const allowedClientIds = new Set(
+        [
+          process.env.GOOGLE_CLIENT_ID,
+          process.env.VITE_GOOGLE_CLIENT_ID,
+          "601818746857-esd1auil2banj3sq8nmkeh6dhf3offau.apps.googleusercontent.com",
+          "601818746857-dh3skj3lmbnpn6hpmu6dg40r9hnpodh0.apps.googleusercontent.com"
+        ].filter((id) => Boolean(id && !id.startsWith("your-google-client-id")))
+      );
+      if (!payload.aud || !allowedClientIds.has(payload.aud) || !payload.email) {
         res.status(401).json({ error: "Google token audience mismatch." });
         return;
       }
