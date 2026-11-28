@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { SupportedLanguage } from '../../shared/types';
 import { useAuth } from '../context/AuthContext';
 
@@ -30,6 +30,7 @@ export function useSpeechInput(overrideLanguage?: SupportedLanguage) {
   const { voiceLang, requestMicAccess } = useAuth();
   const language = overrideLanguage ?? voiceLang;
   const [listening, setListening] = useState(false);
+  const [speaking, setSpeaking] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const recRef = useRef<SpeechRecognitionInstance | null>(null);
 
@@ -40,6 +41,16 @@ export function useSpeechInput(overrideLanguage?: SupportedLanguage) {
       : null;
 
   const supported = Boolean(SpeechRecognitionCtor);
+
+  useEffect(() => {
+    return () => {
+      try {
+        recRef.current?.stop();
+      } catch {
+        // ignore cleanup error
+      }
+    };
+  }, []);
 
   async function startListening(onTranscript: (text: string) => void) {
     setError(null);
@@ -85,8 +96,11 @@ export function useSpeechInput(overrideLanguage?: SupportedLanguage) {
   }
 
   function stopListening() {
-    recRef.current?.stop();
-    setListening(false);
+    try {
+      recRef.current?.stop();
+    } finally {
+      setListening(false);
+    }
   }
 
   function speakText(text: string) {
@@ -95,8 +109,27 @@ export function useSpeechInput(overrideLanguage?: SupportedLanguage) {
     const utterance = new SpeechSynthesisUtterance(text);
     utterance.lang = LOCALE_MAP[language] || 'en-IN';
     utterance.rate = 1;
+    utterance.onstart = () => setSpeaking(true);
+    utterance.onend = () => setSpeaking(false);
+    utterance.onerror = () => setSpeaking(false);
+    setSpeaking(true);
     window.speechSynthesis.speak(utterance);
   }
 
-  return { supported, listening, error, startListening, stopListening, speakText };
+  function stopSpeaking() {
+    if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
+    window.speechSynthesis.cancel();
+    setSpeaking(false);
+  }
+
+  return {
+    supported,
+    listening,
+    speaking,
+    error,
+    startListening,
+    stopListening,
+    speakText,
+    stopSpeaking,
+  };
 }
